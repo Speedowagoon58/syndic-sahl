@@ -135,7 +135,7 @@ export async function ensureNeonSchema(): Promise<void> {
             units_estimate integer not null default 12,
             phone text not null default '',
             status text not null default 'pending',
-            trial_days integer not null default 30,
+            trial_days integer not null default 90,
             max_buildings integer not null default 1,
             access_token text not null unique,
             note text not null default '',

@@ -126,8 +126,8 @@ export default function LandingPage() {
             >
               <span>
                 {isAr
-                  ? "طلب تجربة مجانية (30 يوماً بدعوة)"
-                  : "Demander un accès essai (30 jours)"}
+                  ? "طلب تجربة مجانية (90 يوماً بدعوة)"
+                  : "Demander un accès essai (90 jours)"}
               </span>
               <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
@@ -305,8 +305,8 @@ export default function LandingPage() {
               </p>
               <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                 {isAr
-                  ? "30 يوماً مجاناً بدعوة من الإدارة، ثم اختيار الباقة"
-                  : "30 jours d'essai gratuit sur invitation, puis abonnement"}
+                  ? "90 يوماً مجاناً بدعوة من الإدارة، ثم اختيار الباقة"
+                  : "90 jours d'essai gratuit sur invitation, puis abonnement"}
               </p>
             </div>
           </Reveal>

@@ -1,3 +1,4 @@
+import { TRIAL_DAYS } from "./config";
 import type {
   AccessGrantStatus,
   BuildingMembership,
@@ -114,7 +115,7 @@ export function mapAccessGrantRow(
     unitsEstimate: Number(row.units_estimate ?? 12),
     phone: String(row.phone ?? ""),
     status,
-    trialDays: Math.max(1, Number(row.trial_days ?? 30)),
+    trialDays: Math.max(1, Number(row.trial_days ?? TRIAL_DAYS)),
     maxBuildings: Math.max(1, Number(row.max_buildings ?? 1)),
     accessToken:
       includeToken && status !== "revoked" ? String(row.access_token ?? "") : "",

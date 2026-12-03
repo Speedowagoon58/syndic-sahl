@@ -6,6 +6,7 @@ import {
   mapAccessGrantRow,
   normalizeAccessGrantStatus,
 } from "@/lib/auth-server";
+import { TRIAL_DAYS } from "@/lib/config";
 import { ensureNeonSchema, getSql } from "@/lib/neon";
 
 function isValidEmail(email: string): boolean {
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
       const city = String(payload.city ?? "").trim().slice(0, 80);
       const phone = String(payload.phone ?? "").trim().slice(0, 40);
       const note = String(payload.note ?? "").trim().slice(0, 300);
-      const trialDays = Math.max(1, Math.min(365, Math.round(Number(payload.trialDays) || 30)));
+      const trialDays = Math.max(1, Math.min(365, Math.round(Number(payload.trialDays) || TRIAL_DAYS)));
       const maxBuildings = Math.max(1, Math.min(50, Math.round(Number(payload.maxBuildings) || 1)));
       const grantedBy = identity?.primaryEmail || "founder";
 
@@ -113,7 +114,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ ok: false, error: "invalid_grant_id" }, { status: 400 });
       }
       const hasTrialDays = payload.trialDays != null;
-      const trialDays = Math.max(1, Math.min(365, Math.round(Number(payload.trialDays) || 30)));
+      const trialDays = Math.max(1, Math.min(365, Math.round(Number(payload.trialDays) || TRIAL_DAYS)));
       const hasMaxBuildings = payload.maxBuildings != null;
       const maxBuildings = Math.max(1, Math.min(50, Math.round(Number(payload.maxBuildings) || 1)));
       const grantedBy = identity?.primaryEmail || "founder";

@@ -12,6 +12,7 @@ import {
   Plus,
   Receipt,
   Settings,
+  ShieldCheck,
   Sun,
   Wallet,
 } from "lucide-react";
@@ -368,6 +369,16 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
               <Link2 className="h-3.5 w-3.5 text-zinc-400" />
               <span className="hidden sm:inline">{t.header.shareLink}</span>
             </button>
+
+            {(isFounder || !cloudConnected) && (
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-900 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-2xs hover:bg-zinc-800 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t.header.adminLink}</span>
+              </Link>
+            )}
 
             <Link
               href={`/r/${activeBuilding.shareSlug}`}

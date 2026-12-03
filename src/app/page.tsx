@@ -23,6 +23,7 @@ export default function HomePage() {
     workspaceReady,
     authRequired,
     cloudConnected,
+    isFounder,
     canCreateBuilding,
     accessGrant,
     hasBuildings,
@@ -194,6 +195,14 @@ export default function HomePage() {
           </div>
 
           <div className="flex items-center gap-2">
+            {(isFounder || !cloudConnected) && (
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-1.5 rounded-md bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+              >
+                <span>{t.header.adminLink}</span>
+              </Link>
+            )}
             <AuthControls variant="header" />
             <button
               type="button"

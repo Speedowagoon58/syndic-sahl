@@ -18,7 +18,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Non-Negotiable Security & Business Rules
 1. **Founder-Controlled Private Access:** Uninvited visitors cannot create buildings (`403 access_required`) or inherit legacy unowned buildings (`claimUnownedLegacyBuildingsIfNeeded` is restricted strictly to `isFounderIdentity`).
-2. **Strict 30-Day Trial & Paywall:** `FREE_LOT_LIMIT = 0` — no permanent free-tier bypass. Expired buildings return HTTP `402 subscription_expired` on all mutating APIs via `assertBuildingWritable`.
+2. **Strict 90-Day Trial & Paywall:** `FREE_LOT_LIMIT = 0` (`TRIAL_DAYS = 90`, configurable 1–365d per invite from `/admin`) — no permanent free-tier bypass. Expired buildings return HTTP `402 subscription_expired` on all mutating APIs via `assertBuildingWritable`.
 3. **Upload & Error Hygiene:** Only raster base64 image data URLs (`jpeg`, `jpg`, `png`, `webp`, `avif`) under 1.5 MB are accepted (`src/lib/security.ts`, blocking `image/svg+xml`). Never return raw SQL/database error strings in 500 responses.
 4. **Bilingual Parity:** `fr` and `ar` translation dictionaries in `src/lib/i18n.ts` must remain 100% key-symmetrical (verified by `npm test`).
 

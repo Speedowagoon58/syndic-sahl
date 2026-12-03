@@ -5,6 +5,7 @@ import {
   maskEmailAddress,
   normalizeAccessGrantStatus,
 } from "@/lib/auth-server";
+import { TRIAL_DAYS } from "@/lib/config";
 import { ensureNeonSchema, getSql } from "@/lib/neon";
 import { checkRateLimit, getClientIp } from "@/lib/security";
 
@@ -48,7 +49,7 @@ export async function GET(
       fullName: String(row.full_name ?? ""),
       buildingName: String(row.building_name ?? ""),
       city: String(row.city ?? ""),
-      trialDays: Number(row.trial_days ?? 30),
+      trialDays: Number(row.trial_days ?? TRIAL_DAYS),
       maxBuildings: Number(row.max_buildings ?? 1),
       status,
     });
@@ -126,7 +127,7 @@ export async function POST(
 
     return NextResponse.json({
       ok: true,
-      trialDays: Number(row.trial_days ?? 30),
+      trialDays: Number(row.trial_days ?? TRIAL_DAYS),
       maxBuildings: Number(row.max_buildings ?? 1),
     });
   } catch (error) {

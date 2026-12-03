@@ -5,6 +5,7 @@ import {
   mapAccessGrantRow,
   normalizeAccessGrantStatus,
 } from "@/lib/auth-server";
+import { TRIAL_DAYS } from "@/lib/config";
 import { ensureNeonSchema, getSql } from "@/lib/neon";
 import { checkRateLimit, getClientIp } from "@/lib/security";
 
@@ -114,7 +115,7 @@ export async function POST(request: Request) {
         status, trial_days, max_buildings, access_token, clerk_user_id
       ) values (
         ${id}, ${email}, ${fullName}, ${buildingName}, ${city}, ${unitsEstimate}, ${phone},
-        'pending', 30, 1, ${token}, ${identity?.userId ?? null}
+        'pending', ${TRIAL_DAYS}, 1, ${token}, ${identity?.userId ?? null}
       )
       returning *
     `;

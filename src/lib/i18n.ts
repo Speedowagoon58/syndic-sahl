@@ -240,7 +240,7 @@ const fr = {
     currentStatus: "Statut actuel",
     trialTierName: "Essai gratuit",
     trialTierPrice: "0 MAD",
-    trialTierLimit: "30 jours offerts sur invitation fondateur",
+    trialTierLimit: "90 jours offerts sur invitation fondateur",
     semiAnnualName: "Semestriel",
     semiAnnualPrice: "700 MAD",
     semiAnnualPeriod: "/ 6 mois",
@@ -335,7 +335,7 @@ const fr = {
     bulkConfirm: "Créer les lots",
     demoToolsTitle: "Outils Démo & Tests Fondateur",
     simulateExpired: "Simuler essai expiré (tester blocage)",
-    restoreTrial: "Réactiver essai gratuit (30 jours)",
+    restoreTrial: "Réactiver essai gratuit (90 jours)",
     resetDemo: "Réinitialiser les données démo",
     openAdminPanel: "Ouvrir le panneau Admin (/admin)",
     deleteBuildingBtn: "Supprimer cet immeuble",
@@ -511,7 +511,7 @@ const fr = {
     founderOnlyTitle: "Accès strictement réservé au fondateur",
     founderOnlyDesc:
       "Cet espace d'administration globale est protégé et réservé exclusivement au compte administrateur SyndicSahl.",
-    accessControlTitle: "Contrôle d'accès & Essais gratuits (30 jours)",
+    accessControlTitle: "Contrôle d'accès & Essais gratuits (90 jours)",
     accessControlDesc:
       "Seuls les syndics autorisés ci-dessous peuvent créer un immeuble. Créez un accès et envoyez le lien d'activation sur WhatsApp.",
     grantAccessBtn: "Autoriser & créer lien d'accès",
@@ -521,10 +521,10 @@ const fr = {
     copyActivateLink: "Copier lien d'activation",
     activateLinkCopied: "Lien d'activation copié !",
     sendWhatsAppInvite: "Envoyer sur WhatsApp",
-    approveTrial30: "Approuver (30j)",
+    approveTrial30: "Approuver (90j)",
     revokeAccess: "Révoquer",
-    reactivateAccess: "Réactiver (30j)",
-    extendTrial30: "+30j essai",
+    reactivateAccess: "Réactiver (90j)",
+    extendTrial30: "+90j essai",
     grantEmailLabel: "E-mail du syndic (Google ou e-mail)",
     grantNameLabel: "Nom du syndic",
     grantBuildingLabel: "Résidence / Immeuble",
@@ -535,7 +535,7 @@ const fr = {
   common: {
     close: "Fermer",
     readOnlyToast:
-      "Mode lecture seule : l'essai de 30 jours est expiré. Activez un abonnement pour modifier.",
+      "Mode lecture seule : l'essai de 90 jours est expiré. Activez un abonnement pour modifier.",
     syncErrorToast: "Erreur de synchronisation Cloud. Réessayez.",
     saved: "Enregistré",
     loading: "Chargement...",
@@ -552,11 +552,11 @@ const fr = {
     createFirstBuildingBtn: "Créer mon premier immeuble",
     accessGateTitle: "Accès privé — Sur invitation uniquement",
     accessGateDesc:
-      "SyndicSahl est un espace privé. Demandez un essai gratuit de 30 jours pour votre immeuble, ou utilisez le lien d'invitation envoyé par votre syndic.",
-    requestAccessBtn: "Demander un accès essai gratuit (30 jours)",
+      "SyndicSahl est un espace privé. Demandez un essai gratuit de 90 jours pour votre immeuble, ou utilisez le lien d'invitation envoyé par votre syndic.",
+    requestAccessBtn: "Demander un accès essai gratuit (90 jours)",
     accessPendingTitle: "Demande d'accès enregistrée — En attente",
     accessPendingDesc:
-      "Votre demande est bien enregistrée. Dès validation par le fondateur, vous pourrez créer votre immeuble et démarrer votre essai de 30 jours.",
+      "Votre demande est bien enregistrée. Dès validation par le fondateur, vous pourrez créer votre immeuble et démarrer votre essai de 90 jours.",
     accessRevokedTitle: "Accès suspendu",
     accessRevokedDesc:
       "Votre accès à la création d'immeuble a été désactivé par l'administrateur.",
@@ -840,7 +840,7 @@ const ar: TranslationDict = {
     currentStatus: "الوضعية الحالية",
     trialTierName: "تجربة مجانية",
     trialTierPrice: "0 درهم",
-    trialTierLimit: "30 يوماً مجاناً بدعوة من الإدارة",
+    trialTierLimit: "90 يوماً مجاناً بدعوة من الإدارة",
     semiAnnualName: "نصف سنوي",
     semiAnnualPrice: "700 درهم",
     semiAnnualPeriod: "/ 6 أشهر",
@@ -935,7 +935,7 @@ const ar: TranslationDict = {
     bulkConfirm: "إنشاء الشقق",
     demoToolsTitle: "أدوات التجربة واختبار المؤسس",
     simulateExpired: "تجربة انتهاء المدة التجريبية",
-    restoreTrial: "إعادة تفعيل التجربة (30 يوماً)",
+    restoreTrial: "إعادة تفعيل التجربة (90 يوماً)",
     resetDemo: "إعادة تعيين البيانات التجريبية",
     openAdminPanel: "فتح لوحة الإدارة (/admin)",
     deleteBuildingBtn: "حذف هذه العمارة",
@@ -1111,7 +1111,7 @@ const ar: TranslationDict = {
     founderOnlyTitle: "فضاء مخصص للمؤسس فقط",
     founderOnlyDesc:
       "لوحة الإدارة العامة هذه محمية ومحصورة حصرياً في الحساب الرسمي لمؤسس SyndicSahl.",
-    accessControlTitle: "التحكم في الولوج والتجربة المجانية (30 يوماً)",
+    accessControlTitle: "التحكم في الولوج والتجربة المجانية (90 يوماً)",
     accessControlDesc:
       "لا يمكن لأي زائر إنشاء عمارة إلا بعد ترخيصك. أنشئ دعوة ولوج وأرسل رابط التفعيل عبر واتساب.",
     grantAccessBtn: "ترخيص وإنشاء رابط التفعيل",
@@ -1121,10 +1121,10 @@ const ar: TranslationDict = {
     copyActivateLink: "نسخ رابط التفعيل",
     activateLinkCopied: "تم نسخ رابط التفعيل!",
     sendWhatsAppInvite: "إرسال عبر واتساب",
-    approveTrial30: "موافقة (30 يوماً)",
+    approveTrial30: "موافقة (90 يوماً)",
     revokeAccess: "إلغاء الولوج",
-    reactivateAccess: "إعادة التفعيل (30 يوماً)",
-    extendTrial30: "+30 يوماً تجربة",
+    reactivateAccess: "إعادة التفعيل (90 يوماً)",
+    extendTrial30: "+90 يوماً تجربة",
     grantEmailLabel: "البريد الإلكتروني للسانديك",
     grantNameLabel: "اسم السانديك",
     grantBuildingLabel: "الإقامة / العمارة",
@@ -1135,7 +1135,7 @@ const ar: TranslationDict = {
   common: {
     close: "إغلاق",
     readOnlyToast:
-      "وضع القراءة فقط: انتهت الفترة التجريبية (30 يوماً). يرجى تفعيل الاشتراك للتعديل.",
+      "وضع القراءة فقط: انتهت الفترة التجريبية (90 يوماً). يرجى تفعيل الاشتراك للتعديل.",
     syncErrorToast: "تعذر الحفظ في السحابة. يرجى المحاولة مجدداً.",
     saved: "تم الحفظ",
     loading: "جاري التحميل...",
@@ -1152,11 +1152,11 @@ const ar: TranslationDict = {
     createFirstBuildingBtn: "إنشاء أول عمارة",
     accessGateTitle: "ولوج خاص — بدعوة مسبقة فقط",
     accessGateDesc:
-      "منصة سانديك ساهل خاصة. اطلب تجربة مجانية لمدة 30 يوماً لعمارتكم، أو افتح رابط الدعوة الخاص بكم.",
-    requestAccessBtn: "طلب تجربة مجانية (30 يوماً)",
+      "منصة سانديك ساهل خاصة. اطلب تجربة مجانية لمدة 90 يوماً لعمارتكم، أو افتح رابط الدعوة الخاص بكم.",
+    requestAccessBtn: "طلب تجربة مجانية (90 يوماً)",
     accessPendingTitle: "تم تسجيل طلبك — قيد المراجعة",
     accessPendingDesc:
-      "طلبك مسجل بنجاح. فور موافقة الإدارة، ستتمكن من إنشاء عمارتك وبدء التجربة المجانية لمدة 30 يوماً.",
+      "طلبك مسجل بنجاح. فور موافقة الإدارة، ستتمكن من إنشاء عمارتك وبدء التجربة المجانية لمدة 90 يوماً.",
     accessRevokedTitle: "تم إيقاف الولوج",
     accessRevokedDesc:
       "تم سحب صلاحية إنشاء العمارات لهذا الحساب من طرف الإدارة.",

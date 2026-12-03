@@ -1,4 +1,4 @@
-import { APP_NAME, PLANS } from "./config";
+import { APP_NAME, PLANS, TRIAL_DAYS } from "./config";
 import {
   formatMAD,
   formatMonthLabel,
@@ -399,7 +399,7 @@ export function buildAccessRequestMessage(params: {
   if (lang === "ar") {
     return [
       `السلام عليكم،`,
-      `أرغب في تفعيل حساب تجربة مجانية (30 يوماً) على *${APP_NAME}* :`,
+      `أرغب في تفعيل حساب تجربة مجانية (${TRIAL_DAYS} يوماً) على *${APP_NAME}* :`,
       `• الاسم: ${fullName || "—"}`,
       `• البريد الإلكتروني: ${email}`,
       `• الإقامة: ${buildingName}${city ? ` (${city})` : ""} — حوالي ${unitsEstimate} شقة`,
@@ -408,7 +408,7 @@ export function buildAccessRequestMessage(params: {
 
   return [
     `Bonjour l'équipe *${APP_NAME}*,`,
-    `Je viens de demander un accès d'essai gratuit (30 jours) pour notre copropriété :`,
+    `Je viens de demander un accès d'essai gratuit (${TRIAL_DAYS} jours) pour notre copropriété :`,
     `• Nom : ${fullName || "—"}`,
     `• E-mail : ${email}`,
     `• Immeuble : *${buildingName}*${city ? ` (${city})` : ""} (~${unitsEstimate} lots)`,
