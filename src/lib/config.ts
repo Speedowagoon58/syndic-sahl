@@ -28,11 +28,13 @@ export const PLANS = {
   },
 };
 
-// TODO: Replace these placeholder details with your real Moroccan bank / CashPlus / WhatsApp details before launching publicly.
-export const FOUNDER_BANK_NAME = "CIH Bank (Exemple — à remplacer)";
-export const FOUNDER_ACCOUNT_HOLDER = "SyndicSahl / Nom du Fondateur";
-export const FOUNDER_RIB = "230 780 0000000000000000 00";
-export const FOUNDER_CASHPLUS_NAME = "Nom & Prénom du Fondateur (CIN à configurer)";
+export const FOUNDER_BANK_NAME = "CIH Bank — Tanger Val Fleuri";
+export const FOUNDER_ACCOUNT_HOLDER = "MOHAMMED BOULAHOUAJEB";
+export const FOUNDER_RIB = "230 330 2553344211014900 58";
+export const FOUNDER_IBAN = "MA64 2303 3025 5334 4211 0149 0058";
+export const FOUNDER_BIC = "CIHMMAMC";
+export const FOUNDER_CASHPLUS_NAME = "MOHAMMED BOULAHOUAJEB";
+// Replace with your real WhatsApp number (2126XXXXXXXX) to receive access & upgrade requests directly
 export const FOUNDER_WHATSAPP = "212600000000";
 
 export const STORAGE_KEY = "syndicsahl_data_v1";
