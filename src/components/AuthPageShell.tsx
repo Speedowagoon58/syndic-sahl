@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Moon, Sun } from "lucide-react";
 import { SignIn, SignUp } from "@clerk/nextjs";
@@ -128,24 +128,30 @@ export function AuthPageShell({ mode }: AuthPageShellProps) {
         </div>
 
         {authEnabled ? (
-          <div className="flex w-full justify-center">
-            {mode === "sign-up" ? (
-              <SignUp
-                routing="path"
-                path="/sign-up"
-                signInUrl="/sign-in"
-                fallbackRedirectUrl="/"
-                appearance={clerkAppearance}
-              />
-            ) : (
-              <SignIn
-                routing="path"
-                path="/sign-in"
-                signUpUrl="/sign-up"
-                fallbackRedirectUrl="/"
-                appearance={clerkAppearance}
-              />
-            )}
+          <div className="ss-animate-fade-up flex w-full justify-center">
+            <Suspense
+              fallback={
+                <div className="h-96 w-full max-w-sm animate-pulse rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#111113]" />
+              }
+            >
+              {mode === "sign-up" ? (
+                <SignUp
+                  routing="path"
+                  path="/sign-up"
+                  signInUrl="/sign-in"
+                  fallbackRedirectUrl="/"
+                  appearance={clerkAppearance}
+                />
+              ) : (
+                <SignIn
+                  routing="path"
+                  path="/sign-in"
+                  signUpUrl="/sign-up"
+                  fallbackRedirectUrl="/"
+                  appearance={clerkAppearance}
+                />
+              )}
+            </Suspense>
           </div>
         ) : (
           <div className="w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-6 text-center shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">

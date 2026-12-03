@@ -148,8 +148,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: false, error: "invalid_action" }, { status: 400 });
   } catch (error) {
+    console.error("[api/admin/access POST]", error);
     return NextResponse.json(
-      { ok: false, error: error instanceof Error ? error.message : "Database error" },
+      { ok: false, error: "Internal server error" },
       { status: 500 }
     );
   }

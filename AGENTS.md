@@ -7,3 +7,28 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+# SyndicSahl — Project Agent Guide (`AGENTS.md`)
+
+## Stack & Architecture
+- **Framework:** Next.js 16 (App Router, Turbopack, `src/proxy.ts`), React 19, TypeScript 5, Tailwind CSS v4.
+- **Auth:** Clerk (`@clerk/nextjs` v7) with bare `clerkMiddleware()` in `src/proxy.ts` and server-side checks via `src/lib/auth-server.ts`.
+- **Database:** Neon Serverless Postgres (`@neondatabase/serverless`) initialized in 4 parallel dependency waves in `src/lib/neon.ts` (schema mirrored in `supabase/schema.sql`).
+- **Design System:** High-contrast monochrome zinc (`#F6F6F4` / `#09090B`, white / `#111113` cards, `zinc-900` / `zinc-100` primary ink) + `emerald-600` live accents, bilingual FR / AR (full RTL), dark mode, zero external animation libraries.
+
+## Non-Negotiable Security & Business Rules
+1. **Founder-Controlled Private Access:** Uninvited visitors cannot create buildings (`403 access_required`) or inherit legacy unowned buildings (`claimUnownedLegacyBuildingsIfNeeded` is restricted strictly to `isFounderIdentity`).
+2. **Strict 30-Day Trial & Paywall:** `FREE_LOT_LIMIT = 0` — no permanent free-tier bypass. Expired buildings return HTTP `402 subscription_expired` on all mutating APIs via `assertBuildingWritable`.
+3. **Upload & Error Hygiene:** Only raster base64 image data URLs (`jpeg`, `jpg`, `png`, `webp`, `avif`) under 1.5 MB are accepted (`src/lib/security.ts`, blocking `image/svg+xml`). Never return raw SQL/database error strings in 500 responses.
+4. **Bilingual Parity:** `fr` and `ar` translation dictionaries in `src/lib/i18n.ts` must remain 100% key-symmetrical (verified by `npm test`).
+
+## Installed GitHub Agent Skills (`.agents/skills/`)
+- `neon-postgres` (`neondatabase/agent-skills`)
+- `clerk-nextjs-patterns`, `clerk-setup` (`clerk/skills`)
+- `web-design-guidelines` (`vercel-labs/agent-skills`)
+- `next-performance`, `next-bundle-optimizer` (`vercel/next.js`)
+
+## Verification Commands
+```bash
+npm test && npm run typecheck && npm run lint && npm run build
+```

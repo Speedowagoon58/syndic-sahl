@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -66,6 +66,15 @@ export function PaymentsTab() {
   const [payNote, setPayNote] = useState("");
   const [selectedMonthsCount, setSelectedMonthsCount] = useState<number>(1);
   const [clearAllArrears, setClearAllArrears] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!modalInfo) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setModalInfo(null);
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [modalInfo]);
 
   const selectedYear = selectedMonthKey.slice(0, 4);
   const yearMonthKeys = useMemo(

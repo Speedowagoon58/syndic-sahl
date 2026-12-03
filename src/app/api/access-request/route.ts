@@ -6,8 +6,16 @@ import {
   normalizeAccessGrantStatus,
 } from "@/lib/auth-server";
 import { ensureNeonSchema, getSql } from "@/lib/neon";
+import { checkRateLimit, getClientIp } from "@/lib/security";
 
 export async function POST(request: Request) {
+  const rl = checkRateLimit(`access-request:${getClientIp(request)}`, 8, 15 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { ok: false, error: "rate_limited" },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
   const clerkActive = isClerkServerConfigured();
   const identity = clerkActive ? await getAuthenticatedClerkIdentity() : null;
 
@@ -117,8 +125,9 @@ export async function POST(request: Request) {
       grant: mapAccessGrantRow(inserted[0] as Record<string, unknown>, false),
     });
   } catch (error) {
+    console.error("[api/access-request POST]", error);
     return NextResponse.json(
-      { ok: false, error: error instanceof Error ? error.message : "Database error" },
+      { ok: false, error: "Internal server error" },
       { status: 500 }
     );
   }

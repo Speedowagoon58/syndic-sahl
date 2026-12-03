@@ -17,6 +17,7 @@ import {
 import { TRIAL_DAYS } from "@/lib/config";
 import { normalizeBillingCycle } from "@/lib/calculations";
 import { ensureNeonSchema, getSql, seedNeonDatabase } from "@/lib/neon";
+import { isValidRasterImageDataUrl } from "@/lib/security";
 import type {
   AnnouncementCategory,
   Apartment,
@@ -103,11 +104,7 @@ function isValidEmail(email: string): boolean {
 }
 
 function isValidOptionalImageDataUrl(val: unknown): boolean {
-  if (val == null || val === "") return true;
-  if (typeof val !== "string") return false;
-  const trimmed = val.trim();
-  if (!trimmed) return true;
-  return trimmed.startsWith("data:image/") && trimmed.length <= 1_500_000;
+  return isValidRasterImageDataUrl(val, 1_500_000);
 }
 
 function badRequest(error: string, message?: string) {
@@ -257,25 +254,26 @@ export async function GET() {
     await ensureNeonSchema();
 
     if (clerkActive && identity) {
-      await claimUnownedLegacyBuildingsIfNeeded(sql, identity);
-      await activateMatchingInvites(sql, identity);
+      await Promise.all([
+        claimUnownedLegacyBuildingsIfNeeded(sql, identity),
+        activateMatchingInvites(sql, identity),
+      ]);
 
-      const emailMatchRows =
+      const [emailMatchRows, ownedRows, accessGrant] = await Promise.all([
         identity.emails.length > 0
-          ? await sql`
-              select * from syndic_memberships
+          ? sql`
+              select building_id, role from syndic_memberships
               where status != 'revoked'
                 and (clerk_user_id = ${identity.userId} or lower(email) = any(${identity.emails}))
             `
-          : await sql`
-              select * from syndic_memberships
+          : sql`
+              select building_id, role from syndic_memberships
               where status != 'revoked'
                 and clerk_user_id = ${identity.userId}
-            `;
-
-      const ownedRows = await sql`
-        select * from syndic_buildings where owner_id = ${identity.userId} order by created_at asc
-      `;
+            `,
+        sql`select id from syndic_buildings where owner_id = ${identity.userId}`,
+        getIdentityAccessGrant(sql, identity),
+      ]);
 
       const myRoles: Record<string, MemberRole> = {};
       for (const m of emailMatchRows) {
@@ -295,7 +293,6 @@ export async function GET() {
       }
 
       const isFounder = isFounderIdentity(identity);
-      const accessGrant = await getIdentityAccessGrant(sql, identity);
       const safeGrant = accessGrant ? { ...accessGrant, accessToken: "" } : null;
       const ownedBuildingsCount = ownedRows.length;
       const canCreateBuilding = canIdentityCreateBuilding({
@@ -541,10 +538,11 @@ export async function GET() {
       ),
     });
   } catch (error) {
+    console.error("[api/workspace GET]", error);
     return NextResponse.json(
       {
         mode: "error",
-        message: error instanceof Error ? error.message : "Database error",
+        message: "Internal server error",
       },
       { status: 500 }
     );
@@ -1635,11 +1633,12 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ mode: "neon", ok: true });
   } catch (error) {
+    console.error("[api/workspace POST]", error);
     return NextResponse.json(
       {
         mode: "error",
         ok: false,
-        message: error instanceof Error ? error.message : "Database write error",
+        message: "Internal server error",
       },
       { status: 500 }
     );

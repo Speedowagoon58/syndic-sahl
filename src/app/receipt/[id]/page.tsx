@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Lock, Moon, Printer, Sun } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { LoadingScreen } from "@/components/LoadingScreen";
 import { APP_NAME } from "@/lib/config";
 import {
   formatDateShort,
@@ -86,18 +87,14 @@ export default function ReceiptPage() {
   }, [hydrated, paymentId]);
 
   if (!hydrated || (cloudLoading && cloudMode === "unknown")) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F6F6F4] text-xs text-zinc-400 dark:bg-[#09090B]">
-        {t.common.loading}
-      </div>
-    );
+    return <LoadingScreen locale={locale} statusText={t.common.loading} />;
   }
 
   if (cloudError !== "none") {
     const redirectParam = encodeURIComponent(`/receipt/${paymentId}`);
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#F6F6F4] p-6 text-center dark:bg-[#09090B]">
-        <div className="w-full max-w-md rounded-xl border border-zinc-200 bg-white p-7 dark:border-zinc-800 dark:bg-[#111113]">
+        <div className="ss-animate-fade-up w-full max-w-md rounded-xl border border-zinc-200 bg-white p-7 dark:border-zinc-800 dark:bg-[#111113]">
           <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
             <Lock className="h-4 w-4" />
           </div>

@@ -1,0 +1,33 @@
+{
+  "skills": {
+    "clerk-nextjs-patterns": {
+      "commit": "aee40982c838ff07ce5e23108c2a174756888c63",
+      "computedHash": "5775102acceae0b132c1818a51147623da645880aa27ee2d9e3aa2a6358af357",
+      "skillPath": "skills/clerk-nextjs-patterns/SKILL.md",
+      "source": "clerk/skills",
+      "sourceType": "github"
+    },
+    "clerk-setup": {
+      "commit": "aee40982c838ff07ce5e23108c2a174756888c63",
+      "computedHash": "d7a8a39390a5e7265d34d7e2e31f14b576f4ff5fa610d0538fbd821aa360fefb",
+      "skillPath": "skills/clerk-setup/SKILL.md",
+      "source": "clerk/skills",
+      "sourceType": "github"
+    },
+    "neon-postgres": {
+      "commit": "0ee61459945ce5c1009850d5711e0e97550bed22",
+      "computedHash": "0e1db49f25e9208cb24fa2084a542d52d60a85c09271b915acc3dad6901de6a0",
+      "skillPath": "skills/neon-postgres/SKILL.md",
+      "source": "neondatabase/agent-skills",
+      "sourceType": "github"
+    },
+    "web-design-guidelines": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -18,7 +18,12 @@ const cairo = Cairo({
   weight: ["400", "600", "700"],
 });
 
+const APP_BASE_URL =
+  process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") ||
+  "https://syndic-sahl-one.vercel.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(APP_BASE_URL),
   title: `${APP_NAME} — ${APP_TAGLINE_FR}`,
   description:
     "Application simple et transparente de gestion de syndic de copropriété au Maroc : suivi des cotisations, reçus PDF WhatsApp, photos des factures et portail résidents sans application.",
@@ -27,6 +32,21 @@ export const metadata: Metadata = {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
     shortcut: "/icon.svg",
     apple: "/icon.svg",
+  },
+  openGraph: {
+    type: "website",
+    locale: "fr_MA",
+    alternateLocale: ["ar_MA"],
+    siteName: APP_NAME,
+    title: `${APP_NAME} — ${APP_TAGLINE_FR}`,
+    description:
+      "Gestion transparente de copropriété au Maroc (Loi 18-00) : suivi des cotisations, quittances PDF WhatsApp, justificatifs de dépenses et portail résidents.",
+  },
+  twitter: {
+    card: "summary",
+    title: `${APP_NAME} — ${APP_TAGLINE_FR}`,
+    description:
+      "Gestion transparente de copropriété au Maroc (Loi 18-00) : cotisations, reçus PDF WhatsApp et portail résidents.",
   },
   appleWebApp: {
     capable: true,

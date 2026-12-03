@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import {
   Camera,
@@ -63,6 +63,15 @@ export function ExpensesTab() {
     url: string;
     caption: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (!showModal) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowModal(false);
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [showModal]);
 
   const categoryTotals = useMemo(
     () => computeAllTimeCategoryTotals(buildingExpenses, activeBuilding.id),

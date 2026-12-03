@@ -94,8 +94,9 @@ export async function GET() {
       accessGrants,
     });
   } catch (error) {
+    console.error("[api/admin GET]", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Database error" },
+      { error: "Internal server error" },
       { status: 500 }
     );
   }

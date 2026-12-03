@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 
@@ -42,6 +42,15 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
     }
     return list;
   }, [unitCount, prefix, defaultFee, includeShop, shopFee]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 

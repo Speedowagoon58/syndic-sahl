@@ -37,8 +37,10 @@ export async function GET(
 
     let viewerRole: string = "syndic";
     if (clerkActive && identity) {
-      await claimUnownedLegacyBuildingsIfNeeded(sql, identity);
-      await activateMatchingInvites(sql, identity);
+      await Promise.all([
+        claimUnownedLegacyBuildingsIfNeeded(sql, identity),
+        activateMatchingInvites(sql, identity),
+      ]);
 
       const membership = await getUserBuildingMembership(
         sql,
@@ -94,8 +96,9 @@ export async function GET(
       },
     });
   } catch (error) {
+    console.error("[api/receipt GET]", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Database error" },
+      { error: "Internal server error" },
       { status: 500 }
     );
   }

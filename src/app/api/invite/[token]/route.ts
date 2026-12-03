@@ -7,11 +7,19 @@ import {
   normalizeMemberStatus,
 } from "@/lib/auth-server";
 import { ensureNeonSchema, getSql } from "@/lib/neon";
+import { checkRateLimit, getClientIp } from "@/lib/security";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ token: string }> }
 ) {
+  const rl = checkRateLimit(`invite-get:${getClientIp(request)}`, 20, 10 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "rate_limited" },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
   const { token } = await context.params;
   const sql = getSql();
   if (!sql) {
@@ -47,17 +55,25 @@ export async function GET(
       displayName: String(row.display_name ?? ""),
     });
   } catch (error) {
+    console.error("[api/invite GET]", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Database error" },
+      { error: "Internal server error" },
       { status: 500 }
     );
   }
 }
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ token: string }> }
 ) {
+  const rl = checkRateLimit(`invite-post:${getClientIp(request)}`, 15, 10 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "rate_limited" },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
   const { token } = await context.params;
   const clerkActive = isClerkServerConfigured();
   const identity = clerkActive ? await getAuthenticatedClerkIdentity() : null;
@@ -117,8 +133,9 @@ export async function POST(
       shareSlug: String(row.share_slug),
     });
   } catch (error) {
+    console.error("[api/invite POST]", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Database error" },
+      { error: "Internal server error" },
       { status: 500 }
     );
   }

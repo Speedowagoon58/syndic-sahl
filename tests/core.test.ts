@@ -35,6 +35,12 @@ import {
   normalizeMemberRole,
   normalizeMemberStatus,
 } from "../src/lib/auth-helpers";
+import {
+  checkRateLimit,
+  isValidRasterImageDataUrl,
+  resetRateLimitStore,
+  timingSafeStringEqual,
+} from "../src/lib/security";
 import type { Apartment, Building, Expense, Payment } from "../src/lib/types";
 
 const sampleBuilding: Building = {
@@ -509,5 +515,62 @@ describe("auth helpers", () => {
     });
     assert.ok(darija.includes("30 youm"));
     assert.ok(darija.includes("/activate/tok-123"));
+  });
+});
+
+describe("security helpers", () => {
+  it("allows valid raster image data URLs and blocks SVG or oversized payloads", () => {
+    assert.equal(isValidRasterImageDataUrl(null), true);
+    assert.equal(isValidRasterImageDataUrl(""), true);
+    assert.equal(
+      isValidRasterImageDataUrl("data:image/jpeg;base64,/9j/4AAQSkZJRg=="),
+      true
+    );
+    assert.equal(
+      isValidRasterImageDataUrl("data:image/png;base64,iVBORw0KGgo="),
+      true
+    );
+    assert.equal(
+      isValidRasterImageDataUrl("data:image/webp;base64,UklGRh4="),
+      true
+    );
+    assert.equal(
+      isValidRasterImageDataUrl(
+        "data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+PC9zdmc+"
+      ),
+      false
+    );
+    assert.equal(
+      isValidRasterImageDataUrl("javascript:alert(1)"),
+      false
+    );
+    assert.equal(
+      isValidRasterImageDataUrl("data:image/jpeg;base64,AAAA", 20),
+      false
+    );
+  });
+
+  it("compares PINs and secrets in constant time", () => {
+    assert.equal(timingSafeStringEqual("1234", "1234"), true);
+    assert.equal(timingSafeStringEqual("1234", "1235"), false);
+    assert.equal(timingSafeStringEqual("1234", "12345"), false);
+  });
+
+  it("enforces sliding-window rate limits and resets after window expiration", () => {
+    resetRateLimitStore();
+    const start = 1_700_000_000_000;
+    assert.equal(checkRateLimit("pin:ip1", 2, 60_000, start).allowed, true);
+    assert.equal(checkRateLimit("pin:ip1", 2, 60_000, start + 1_000).allowed, true);
+    const blocked = checkRateLimit("pin:ip1", 2, 60_000, start + 2_000);
+    assert.equal(blocked.allowed, false);
+    assert.equal(blocked.remaining, 0);
+    assert.ok(blocked.retryAfterSeconds >= 58);
+
+    // Different key is unaffected
+    assert.equal(checkRateLimit("pin:ip2", 2, 60_000, start + 2_000).allowed, true);
+
+    // Window resets cleanly
+    assert.equal(checkRateLimit("pin:ip1", 2, 60_000, start + 61_000).allowed, true);
+    resetRateLimitStore();
   });
 });

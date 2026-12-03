@@ -10,6 +10,7 @@ import {
 } from "@/lib/auth-server";
 import { normalizeBillingCycle } from "@/lib/calculations";
 import { ensureNeonSchema, getSql } from "@/lib/neon";
+import { checkRateLimit, getClientIp, timingSafeStringEqual } from "@/lib/security";
 
 async function buildSafePortalResponse(
   sql: NeonQueryFunction<false, false>,
@@ -169,7 +170,11 @@ export async function GET(
   }
 
   try {
-    await ensureNeonSchema();
+    const clerkActive = isClerkServerConfigured();
+    const [, identity] = await Promise.all([
+      ensureNeonSchema(),
+      clerkActive ? getAuthenticatedClerkIdentity() : Promise.resolve(null),
+    ]);
 
     const bRows = await sql`
       select * from syndic_buildings where share_slug = ${slug} limit 1
@@ -180,9 +185,7 @@ export async function GET(
       return NextResponse.json({ error: "not_found" }, { status: 404 });
     }
 
-    const clerkActive = isClerkServerConfigured();
     if (clerkActive) {
-      const identity = await getAuthenticatedClerkIdentity();
       if (!identity) {
         return NextResponse.json({
           mode: "cloud",
@@ -192,8 +195,10 @@ export async function GET(
         });
       }
 
-      await claimUnownedLegacyBuildingsIfNeeded(sql, identity);
-      await activateMatchingInvites(sql, identity);
+      await Promise.all([
+        claimUnownedLegacyBuildingsIfNeeded(sql, identity),
+        activateMatchingInvites(sql, identity),
+      ]);
 
       const membership = await getUserBuildingMembership(
         sql,
@@ -236,8 +241,9 @@ export async function GET(
 
     return buildSafePortalResponse(sql, building as Record<string, unknown>);
   } catch (error) {
+    console.error("[api/public GET]", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Database error" },
+      { error: "Internal server error" },
       { status: 500 }
     );
   }
@@ -248,6 +254,14 @@ export async function POST(
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
+  const rl = checkRateLimit(`public-pin:${slug}:${getClientIp(request)}`, 10, 10 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "rate_limited" },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
+
   const sql = getSql();
 
   if (!sql) {
@@ -288,8 +302,10 @@ export async function POST(
         );
       }
 
-      await claimUnownedLegacyBuildingsIfNeeded(sql, identity);
-      await activateMatchingInvites(sql, identity);
+      await Promise.all([
+        claimUnownedLegacyBuildingsIfNeeded(sql, identity),
+        activateMatchingInvites(sql, identity),
+      ]);
 
       const membership = await getUserBuildingMembership(
         sql,
@@ -320,7 +336,7 @@ export async function POST(
     const submittedPin = String(body?.pin ?? "").trim();
     const requiredPin = String(building.share_pin ?? "").trim();
 
-    if (requiredPin && submittedPin !== requiredPin) {
+    if (requiredPin && !timingSafeStringEqual(submittedPin, requiredPin)) {
       return NextResponse.json(
         {
           mode: "cloud",
@@ -335,8 +351,9 @@ export async function POST(
 
     return buildSafePortalResponse(sql, building as Record<string, unknown>);
   } catch (error) {
+    console.error("[api/public POST]", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Database error" },
+      { error: "Internal server error" },
       { status: 500 }
     );
   }

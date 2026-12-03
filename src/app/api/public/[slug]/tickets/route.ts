@@ -8,6 +8,7 @@ import {
   isClerkServerConfigured,
 } from "@/lib/auth-server";
 import { ensureNeonSchema, getSql } from "@/lib/neon";
+import { checkRateLimit, getClientIp, isValidRasterImageDataUrl } from "@/lib/security";
 import type { TicketCategory } from "@/lib/types";
 
 const ALLOWED_TICKET_CATEGORIES = new Set<TicketCategory>([
@@ -31,6 +32,14 @@ export async function POST(
   }
 
   const { slug } = await context.params;
+  const rl = checkRateLimit(`public-ticket:${slug}:${getClientIp(request)}`, 10, 10 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "rate_limited" },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
+
   const sql = getSql();
 
   if (!sql) {
@@ -65,8 +74,10 @@ export async function POST(
     let apartmentId: string | null = null;
     let roleLabel: string = "tenant";
     if (clerkActive && identity) {
-      await claimUnownedLegacyBuildingsIfNeeded(sql, identity);
-      await activateMatchingInvites(sql, identity);
+      await Promise.all([
+        claimUnownedLegacyBuildingsIfNeeded(sql, identity),
+        activateMatchingInvites(sql, identity),
+      ]);
       const membership = await getUserBuildingMembership(sql, buildingId, identity);
       if (!membership) {
         return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -103,9 +114,9 @@ export async function POST(
     let photoUrl: string | null = null;
     if (typeof body.photoUrl === "string" && body.photoUrl.trim()) {
       const candidate = body.photoUrl.trim();
-      if (!candidate.startsWith("data:image/") || candidate.length > 1_500_000) {
+      if (!isValidRasterImageDataUrl(candidate, 1_500_000)) {
         return NextResponse.json(
-          { error: "invalid_photo", message: "Photo must be a compressed image under 1.5MB" },
+          { error: "invalid_photo", message: "Photo must be a JPEG, PNG, or WebP image under 1.5MB" },
           { status: 400 }
         );
       }
@@ -174,8 +185,9 @@ export async function POST(
       },
     });
   } catch (error) {
+    console.error("[api/public/tickets POST]", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Database error" },
+      { error: "Internal server error" },
       { status: 500 }
     );
   }
