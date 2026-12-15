@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 
-type DemoBuilding = { id: string; name: string; city: string; expiresAt: string | null };
+type DemoBuilding = { id: string; name: string; city: string; expiresAt: string | null; lifetime?: boolean };
+type DemoDuration = 6 | 12 | "lifetime";
 type DemoSyndic = {
   id: string; name: string; email: string; phone: string; label: string;
   access: boolean; buildings: DemoBuilding[];
@@ -56,7 +57,7 @@ export function PracticeDirectory() {
   const [contact, setContact] = useState("");
   const [label, setLabel] = useState("");
   const [feedback, setFeedback] = useState("");
-  const [confirm, setConfirm] = useState<{ buildingId: string; months: 6 | 12 } | null>(null);
+  const [confirm, setConfirm] = useState<{ buildingId: string; months: DemoDuration } | null>(null);
   const matches = syndics.filter((item) => normalize([
     item.name, item.email, item.label, ...item.buildings.map((building) => building.city),
   ].join(" ")).includes(normalize(query)));
@@ -85,12 +86,17 @@ export function PracticeDirectory() {
     const { months, buildingId } = confirm;
     setSyndics((items) => items.map((item) => item.id !== selected.id ? item : {
       ...item,
-      buildings: item.buildings.map((building) => building.id !== buildingId ? building : {
-        ...building, expiresAt: extendDate(building.expiresAt, months),
+      buildings: item.buildings.map((building) => {
+        if (building.id !== buildingId || building.lifetime) return building;
+        return months === "lifetime"
+          ? { ...building, expiresAt: null, lifetime: true }
+          : { ...building, expiresAt: extendDate(building.expiresAt, months) };
       }),
     }));
     setConfirm(null);
-    setFeedback(`Simulation : abonnement prolongé de ${months} mois. Aucun paiement.`);
+    setFeedback(months === "lifetime"
+      ? "Simulation : VIP gratuit à vie accordé. Aucun paiement."
+      : `Simulation : abonnement prolongé de ${months} mois. Aucun paiement.`);
   }
 
   return (
@@ -161,17 +167,17 @@ export function PracticeDirectory() {
                   {selected.buildings.map((building) => (
                     <div key={building.id} className="rounded-xl border border-zinc-200 p-3">
                       <p className="font-semibold">{building.name} · {building.city}</p>
-                      <p className="mt-1 text-sm text-zinc-600">Échéance : {labelDate(building.expiresAt)}</p>
+                      <p className="mt-1 text-sm text-zinc-600">{building.lifetime ? "Abonnement : VIP gratuit à vie" : `Échéance : ${labelDate(building.expiresAt)}`}</p>
                       <div className="mt-3 flex flex-wrap gap-2">
-                        {([6, 12] as const).map((months) => (
-                          <button key={months} className={buttonStyle} onClick={() => setConfirm({ buildingId: building.id, months })}>{months} mois</button>
+                        {([6, 12, "lifetime"] as const).map((months) => (
+                          <button key={months} disabled={building.lifetime} className={buttonStyle + " disabled:opacity-40"} onClick={() => setConfirm({ buildingId: building.id, months })}>{months === "lifetime" ? "VIP à vie" : `${months} mois`}</button>
                         ))}
                       </div>
                     </div>
                   ))}
                   {confirm && currentBuilding && (
                     <div className="space-y-2 rounded-xl bg-zinc-100 p-3">
-                      <p className="text-sm">Simuler {confirm.months} mois pour {currentBuilding.name} ? Aucun débit.</p>
+                      <p className="text-sm">Simuler {confirm.months === "lifetime" ? "un accès VIP gratuit à vie" : `${confirm.months} mois`} pour {currentBuilding.name} ? Aucun débit.</p>
                       <div className="flex flex-wrap gap-2">
                         <button className={buttonStyle} onClick={acceptExtension}>Confirmer la simulation</button>
                         <button className={buttonStyle} onClick={() => setConfirm(null)}>Annuler</button>
