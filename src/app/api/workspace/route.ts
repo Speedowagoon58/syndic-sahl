@@ -14,7 +14,7 @@ import {
   normalizeMemberRole,
   type AuthenticatedClerkIdentity,
 } from "@/lib/auth-server";
-import { TRIAL_DAYS } from "@/lib/config";
+import { LIFETIME_EXPIRES_ISO, LIFETIME_TRIAL_DAYS, TRIAL_DAYS } from "@/lib/config";
 import { normalizeBillingCycle } from "@/lib/calculations";
 import { ensureNeonSchema, getSql, seedNeonDatabase } from "@/lib/neon";
 import { isValidRasterImageDataUrl } from "@/lib/security";
@@ -658,15 +658,17 @@ export async function POST(request: Request) {
           ? `${baseSlug}-${crypto.randomUUID().slice(0, 4)}`
           : baseSlug;
 
+      const rawGrantDays = accessGrant?.trialDays ?? TRIAL_DAYS;
+      const isLifetimeGrant = rawGrantDays >= LIFETIME_TRIAL_DAYS;
       const trialDays = Math.max(
         1,
-        Math.min(365, accessGrant?.trialDays ?? TRIAL_DAYS)
+        Math.min(LIFETIME_TRIAL_DAYS, rawGrantDays)
       );
-      const serverPlanStatus = "trial";
-      const serverTrialEndsAt = new Date(
-        Date.now() + trialDays * 86_400_000
-      ).toISOString();
-      const serverPlanExpiresAt = null;
+      const serverPlanStatus = isLifetimeGrant ? "active" : "trial";
+      const serverTrialEndsAt = isLifetimeGrant
+        ? LIFETIME_EXPIRES_ISO
+        : new Date(Date.now() + trialDays * 86_400_000).toISOString();
+      const serverPlanExpiresAt = isLifetimeGrant ? LIFETIME_EXPIRES_ISO : null;
 
       await sql`
         insert into syndic_buildings (

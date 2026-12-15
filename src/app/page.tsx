@@ -14,7 +14,7 @@ import { PaymentsTab } from "@/components/PaymentsTab";
 import { ReportTab } from "@/components/ReportTab";
 import { SettingsTab } from "@/components/SettingsTab";
 import { SubscriptionTab } from "@/components/SubscriptionTab";
-import { APP_NAME, APP_NAME_AR, FOUNDER_WHATSAPP, TRIAL_DAYS } from "@/lib/config";
+import { APP_NAME, APP_NAME_AR, FOUNDER_WHATSAPP, LIFETIME_TRIAL_DAYS, TRIAL_DAYS } from "@/lib/config";
 import { buildAccessRequestMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
 
 export default function HomePage() {
@@ -226,7 +226,11 @@ export default function HomePage() {
                 <Building2 className="h-4 w-4" />
               </div>
               <span className="mt-3 inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
-                {t.common.accessApprovedBadge} • {trialDaysLabel} {t.banners.trialDaysLeft}
+                {trialDaysLabel >= LIFETIME_TRIAL_DAYS
+                  ? locale === "ar"
+                    ? "ولوج مجاني مدى الحياة • VIP"
+                    : "Accès gratuit à vie • VIP"
+                  : `${t.common.accessApprovedBadge} • ${trialDaysLabel} ${t.banners.trialDaysLeft}`}
               </span>
               <h1 className="mt-3 text-base font-semibold text-zinc-950 dark:text-zinc-100">
                 {t.common.noBuildingsTitle}

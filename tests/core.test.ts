@@ -41,6 +41,11 @@ import {
   resetRateLimitStore,
   timingSafeStringEqual,
 } from "../src/lib/security";
+import {
+  isLifetimeExpiry,
+  LIFETIME_EXPIRES_ISO,
+  LIFETIME_TRIAL_DAYS,
+} from "../src/lib/config";
 import type { Apartment, Building, Expense, Payment } from "../src/lib/types";
 
 const sampleBuilding: Building = {
@@ -515,6 +520,17 @@ describe("auth helpers", () => {
     });
     assert.ok(darija.includes("30 youm"));
     assert.ok(darija.includes("/activate/tok-123"));
+
+    const lifetimeFr = buildFounderAccessInviteMessage({
+      lang: "fr",
+      fullName: "M. Hassan",
+      buildingName: "Notre Résidence",
+      trialDays: LIFETIME_TRIAL_DAYS,
+      activateUrl: "https://syndic-sahl-one.vercel.app/activate/vip-1",
+    });
+    assert.ok(lifetimeFr.includes("gratuit à vie"));
+    assert.equal(isLifetimeExpiry(LIFETIME_EXPIRES_ISO), true);
+    assert.equal(isLifetimeExpiry("2027-01-01T00:00:00.000Z"), false);
   });
 });
 

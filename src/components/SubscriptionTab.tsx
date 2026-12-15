@@ -14,6 +14,7 @@ import {
   FOUNDER_CASHPLUS_NAME,
   FOUNDER_RIB,
   FOUNDER_WHATSAPP,
+  isLifetimeExpiry,
   PLANS,
 } from "@/lib/config";
 import {
@@ -126,7 +127,11 @@ export function SubscriptionTab() {
           <div className="mt-6 border-t border-zinc-100 pt-3 text-xs dark:border-zinc-800">
             {planAccess.mode === "active" ? (
               <span className="font-medium text-emerald-700 dark:text-emerald-400">
-                {t.banners.activePlanTitle}
+                {isLifetimeExpiry(activeBuilding.planExpiresAt)
+                  ? locale === "ar"
+                    ? "مجاني مدى الحياة • VIP"
+                    : "Offert à vie • VIP"
+                  : t.banners.activePlanTitle}
               </span>
             ) : planAccess.mode === "trial" ? (
               <span className="font-medium text-amber-700 dark:text-amber-400">

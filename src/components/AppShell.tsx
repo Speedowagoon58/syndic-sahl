@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { AuthControls } from "@/components/AuthControls";
-import { APP_NAME, APP_NAME_AR } from "@/lib/config";
+import { APP_NAME, APP_NAME_AR, isLifetimeExpiry } from "@/lib/config";
 import { formatDateShort } from "@/lib/calculations";
 import type { AppTab } from "@/lib/types";
 
@@ -262,7 +262,11 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
                 {planAccess.mode === "trial" &&
                   `${planAccess.daysRemaining} ${t.banners.trialDaysLeft}`}
                 {planAccess.mode === "active" &&
-                  (activeBuilding.planExpiresAt
+                  (isLifetimeExpiry(activeBuilding.planExpiresAt)
+                    ? locale === "ar"
+                      ? "مجاني مدى الحياة • VIP"
+                      : "Offert à vie • VIP"
+                    : activeBuilding.planExpiresAt
                     ? `${t.banners.activeUntil} ${formatDateShort(
                         activeBuilding.planExpiresAt,
                         locale

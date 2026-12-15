@@ -1,4 +1,4 @@
-import { APP_NAME, PLANS, TRIAL_DAYS } from "./config";
+import { APP_NAME, LIFETIME_TRIAL_DAYS, PLANS, TRIAL_DAYS } from "./config";
 import {
   formatMAD,
   formatMonthLabel,
@@ -359,11 +359,14 @@ export function buildFounderAccessInviteMessage(params: {
   const { lang, fullName, buildingName, trialDays, activateUrl } = params;
   const greetingName = (fullName ?? "").trim() || "Syndic";
   const cleanBuilding = (buildingName ?? "").trim();
+  const isLifetime = trialDays >= LIFETIME_TRIAL_DAYS;
 
   if (lang === "ar") {
     return [
       `السلام عليكم ${greetingName}،`,
-      `تم تفعيل ولوجكم الخاص لتجربة منصة *${APP_NAME}* مجاناً لمدة *${trialDays} يوماً*${cleanBuilding ? ` لإقامة *${cleanBuilding}*` : ""}.`,
+      isLifetime
+        ? `تم تفعيل *ولوج مجاني مدى الحياة* على منصة *${APP_NAME}*${cleanBuilding ? ` لإقامة *${cleanBuilding}*` : ""} بدون أي رسوم.`
+        : `تم تفعيل ولوجكم الخاص لتجربة منصة *${APP_NAME}* مجاناً لمدة *${trialDays} يوماً*${cleanBuilding ? ` لإقامة *${cleanBuilding}*` : ""}.`,
       `اضغطوا على رابط التفعيل وسجلوا الدخول بحساب Google أو البريد الإلكتروني المسجل:`,
       activateUrl,
     ].join("\n");
@@ -372,7 +375,9 @@ export function buildFounderAccessInviteMessage(params: {
   if (lang === "darija") {
     return [
       `Salam ${greetingName},`,
-      `Ftehna lik accès privé bach t-jerreb *${APP_NAME}* fabour l-moddat *${trialDays} youm*${cleanBuilding ? ` l-*${cleanBuilding}*` : ""}.`,
+      isLifetime
+        ? `Ftehna lik *accès fabour l-dimma (gratuit à vie)* f-*${APP_NAME}*${cleanBuilding ? ` l-*${cleanBuilding}*` : ""} bla hta chi frais.`
+        : `Ftehna lik accès privé bach t-jerreb *${APP_NAME}* fabour l-moddat *${trialDays} youm*${cleanBuilding ? ` l-*${cleanBuilding}*` : ""}.`,
       `Dkhoul mn had l-lien w t-connecta b Google wla b l-e-mail dyalek:`,
       activateUrl,
     ].join("\n");
@@ -380,7 +385,9 @@ export function buildFounderAccessInviteMessage(params: {
 
   return [
     `Bonjour ${greetingName},`,
-    `Votre accès privé à *${APP_NAME}* est activé pour un essai gratuit de *${trialDays} jours*${cleanBuilding ? ` (${cleanBuilding})` : ""}.`,
+    isLifetime
+      ? `Votre accès *gratuit à vie (offert)* à *${APP_NAME}* est activé${cleanBuilding ? ` pour *${cleanBuilding}*` : ""}, sans frais ni limite de durée.`
+      : `Votre accès privé à *${APP_NAME}* est activé pour un essai gratuit de *${trialDays} jours*${cleanBuilding ? ` (${cleanBuilding})` : ""}.`,
     `Ouvrez ce lien et connectez-vous avec Google ou votre adresse e-mail pour créer votre immeuble :`,
     activateUrl,
   ].join("\n");

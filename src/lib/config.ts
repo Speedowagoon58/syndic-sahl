@@ -10,6 +10,14 @@ export const APP_TAGLINE_AR = "تسيير شفاف ومبسط لاتحاد ال�
 
 export const FREE_LOT_LIMIT = 0;
 export const TRIAL_DAYS = 90;
+export const LIFETIME_TRIAL_DAYS = 36500;
+export const LIFETIME_EXPIRES_ISO = "2099-12-31T23:59:59.000Z";
+
+export function isLifetimeExpiry(iso?: string | null): boolean {
+  if (!iso) return false;
+  const year = new Date(iso).getUTCFullYear();
+  return Number.isFinite(year) && year >= 2090;
+}
 
 export const PLANS = {
   semi_annual: {

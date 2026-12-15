@@ -7,7 +7,7 @@ import { CheckCircle2, KeyRound, Lock, Moon, ShieldAlert, Sun } from "lucide-rea
 import { UserButton, useUser } from "@clerk/nextjs";
 import { useApp } from "@/context/AppContext";
 import { useAuthEnabled } from "@/components/AuthAvailability";
-import { APP_NAME, APP_NAME_AR } from "@/lib/config";
+import { APP_NAME, APP_NAME_AR, LIFETIME_TRIAL_DAYS } from "@/lib/config";
 
 interface ActivateMetadata {
   maskedEmail: string;
@@ -279,9 +279,21 @@ export default function ActivateTrialPage() {
 
               <div className="mt-4 space-y-2 rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-3.5 text-xs dark:border-zinc-800 dark:bg-zinc-950">
                 <div className="flex justify-between gap-2">
-                  <span className="text-zinc-500">{isAr ? "المدة التجريبية" : "Essai offert"}</span>
+                  <span className="text-zinc-500">
+                    {meta.trialDays >= LIFETIME_TRIAL_DAYS
+                      ? isAr
+                        ? "نوع الولوج"
+                        : "Accès offert"
+                      : isAr
+                      ? "المدة التجريبية"
+                      : "Essai offert"}
+                  </span>
                   <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                    {meta.trialDays} {isAr ? "يوماً" : "jours"}
+                    {meta.trialDays >= LIFETIME_TRIAL_DAYS
+                      ? isAr
+                        ? "مجاني مدى الحياة (VIP)"
+                        : "Gratuit à vie (VIP)"
+                      : `${meta.trialDays} ${isAr ? "يوماً" : "jours"}`}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
