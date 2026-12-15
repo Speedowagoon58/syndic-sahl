@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Moon, Sun } from "lucide-react";
 import { SignIn, SignUp } from "@clerk/nextjs";
 import { useApp } from "@/context/AppContext";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useAuthEnabled } from "@/components/AuthAvailability";
 import { APP_NAME, APP_NAME_AR } from "@/lib/config";
 
@@ -13,11 +14,11 @@ interface AuthPageShellProps {
 }
 
 /**
- * Shared bilingual light/dark shell around Clerk SignIn / SignUp (including Google OAuth).
+ * Shared localized light/dark shell around Clerk SignIn / SignUp (including Google OAuth).
  */
 export function AuthPageShell({ mode }: AuthPageShellProps) {
   const authEnabled = useAuthEnabled();
-  const { locale, setLocale, theme, toggleTheme } = useApp();
+  const { locale, theme, toggleTheme, t } = useApp();
   const isAr = locale === "ar";
 
   const clerkAppearance =
@@ -66,14 +67,14 @@ export function AuthPageShell({ mode }: AuthPageShellProps) {
           className="inline-flex items-center gap-2 text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>{isAr ? "صفحة التقديم" : "Présentation"}</span>
+          <span>{isAr ? "صفحة التقديم" : locale === "en" ? "Overview" : "Présentation"}</span>
         </Link>
 
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Mode clair" : "Mode sombre"}
+            aria-label={theme === "dark" ? t.header.lightMode : t.header.darkMode}
             className="rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
             {theme === "dark" ? (
@@ -83,30 +84,7 @@ export function AuthPageShell({ mode }: AuthPageShellProps) {
             )}
           </button>
 
-          <div className="inline-flex rounded-md border border-zinc-200 bg-white p-0.5 text-xs font-medium dark:border-zinc-700 dark:bg-zinc-900">
-            <button
-              type="button"
-              onClick={() => setLocale("fr")}
-              className={`rounded-xs px-2.5 py-0.5 ${
-                locale === "fr"
-                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                  : "text-zinc-500 dark:text-zinc-400"
-              }`}
-            >
-              FR
-            </button>
-            <button
-              type="button"
-              onClick={() => setLocale("ar")}
-              className={`rounded-xs px-2.5 py-0.5 ${
-                locale === "ar"
-                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                  : "text-zinc-500 dark:text-zinc-400"
-              }`}
-            >
-              العربية
-            </button>
-          </div>
+          <LanguageSwitcher />
         </div>
       </header>
 
@@ -122,7 +100,7 @@ export function AuthPageShell({ mode }: AuthPageShellProps) {
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
               {isAr
                 ? "تسجيل الدخول السريع عبر Google أو البريد الإلكتروني"
-                : "Connexion rapide avec Google ou par e-mail"}
+                : locale === "en" ? "Sign in with Google or email" : "Connexion rapide avec Google ou par e-mail"}
             </p>
           </div>
         </div>
@@ -158,7 +136,7 @@ export function AuthPageShell({ mode }: AuthPageShellProps) {
             <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
               {isAr
                 ? "تسجيل الدخول عبر Google جاهز عند الربط مع مفاتيح Clerk."
-                : "La connexion Google via Clerk est activée sur l'environnement cloud Vercel."}
+                : locale === "en" ? "Google sign-in is available on the online version." : "La connexion Google via Clerk est activée sur l'environnement cloud Vercel."}
             </p>
           </div>
         )}
@@ -170,14 +148,14 @@ export function AuthPageShell({ mode }: AuthPageShellProps) {
           <span>
             {isAr
               ? "الاستمرار نحو فضاء العمارة التجريبي"
-              : "Continuer vers le tableau de bord"}
+              : locale === "en" ? "Continue to the dashboard" : "Continuer vers le tableau de bord"}
           </span>
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </main>
 
       <footer className="py-3 text-center text-[11px] text-zinc-400 dark:text-zinc-500">
-        {APP_NAME} • Maroc
+        {APP_NAME} • {locale === "en" ? "Morocco" : "Maroc"}
       </footer>
     </div>
   );

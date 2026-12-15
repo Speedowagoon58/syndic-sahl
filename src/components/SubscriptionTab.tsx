@@ -130,7 +130,7 @@ export function SubscriptionTab() {
                 {isLifetimeExpiry(activeBuilding.planExpiresAt)
                   ? locale === "ar"
                     ? "مجاني مدى الحياة • VIP"
-                    : "Offert à vie • VIP"
+                    : locale === "en" ? "Free for life • VIP" : "Offert à vie • VIP"
                   : t.banners.activePlanTitle}
               </span>
             ) : planAccess.mode === "trial" ? (

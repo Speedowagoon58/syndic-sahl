@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { AuthControls } from "@/components/AuthControls";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { APP_NAME, APP_NAME_AR } from "@/lib/config";
@@ -97,7 +98,7 @@ export default function PublicResidentPortalPage() {
   const params = useParams<{ slug: string }>();
   const slug = typeof params?.slug === "string" ? params.slug : "";
 
-  const { hydrated, data, locale, setLocale, theme, toggleTheme, t, createTicket } =
+  const { hydrated, data, locale, theme, toggleTheme, t, createTicket } =
     useApp();
 
   const [monthKey, setMonthKey] = useState<string>(() => getCurrentMonthKey());
@@ -680,30 +681,7 @@ export default function PublicResidentPortalPage() {
               )}
             </button>
 
-            <div className="inline-flex rounded-md border border-zinc-200 bg-zinc-100/80 p-0.5 text-xs font-medium dark:border-zinc-700 dark:bg-zinc-900">
-              <button
-                type="button"
-                onClick={() => setLocale("fr")}
-                className={`rounded-xs px-2.5 py-0.5 ${
-                  locale === "fr"
-                    ? "bg-white text-zinc-950 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
-                    : "text-zinc-500 dark:text-zinc-400"
-                }`}
-              >
-                FR
-              </button>
-              <button
-                type="button"
-                onClick={() => setLocale("ar")}
-                className={`rounded-xs px-2.5 py-0.5 ${
-                  locale === "ar"
-                    ? "bg-white text-zinc-950 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
-                    : "text-zinc-500 dark:text-zinc-400"
-                }`}
-              >
-                العربية
-              </button>
-            </div>
+            <LanguageSwitcher />
           </div>
         </div>
       </header>
@@ -897,7 +875,7 @@ export default function PublicResidentPortalPage() {
             <div className="inline-flex items-center rounded-lg border border-zinc-200/90 bg-white p-0.5 dark:border-zinc-700 dark:bg-zinc-900">
               <button
                 type="button"
-                aria-label={locale === "ar" ? "الشهر السابق" : "Mois précédent"}
+                aria-label={locale === "ar" ? "الشهر السابق" : locale === "en" ? "Previous month" : "Mois précédent"}
                 onClick={() => setMonthKey(shiftMonthKey(monthKey, -1))}
                 className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
               >
@@ -908,7 +886,7 @@ export default function PublicResidentPortalPage() {
               </span>
               <button
                 type="button"
-                aria-label={locale === "ar" ? "الشهر التالي" : "Mois suivant"}
+                aria-label={locale === "ar" ? "الشهر التالي" : locale === "en" ? "Next month" : "Mois suivant"}
                 onClick={() => setMonthKey(shiftMonthKey(monthKey, 1))}
                 className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
               >

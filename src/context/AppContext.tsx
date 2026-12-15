@@ -23,6 +23,7 @@ import { translations, type TranslationDict } from "@/lib/i18n";
 import {
   createId,
   loadAppData,
+  saveLocale,
   resetDemoAppData,
   saveAppData,
 } from "@/lib/storage";
@@ -556,6 +557,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [activeBuildingRole, hasBuildings, planAccess.isReadOnly, showToast, t.common.readOnlyToast]);
 
   const setLocale = useCallback((locale: Locale) => {
+    saveLocale(locale);
     setData((prev) => ({ ...prev, locale }));
   }, []);
 

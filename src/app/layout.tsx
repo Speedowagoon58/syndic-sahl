@@ -71,7 +71,7 @@ export default function RootLayout({
 }>) {
   const themeInitScript = `try{var r=localStorage.getItem(${JSON.stringify(
     STORAGE_KEY
-  )});if(r){var d=JSON.parse(r);var h=document.documentElement;if(d&&d.theme==="dark"){h.classList.add("dark");}if(d&&d.locale==="ar"){h.dir="rtl";h.lang="ar";}}}catch(e){}`;
+  )});if(r){var d=JSON.parse(r);var h=document.documentElement;if(d&&d.theme==="dark"){h.classList.add("dark");}}var h=document.documentElement;var l=localStorage.getItem(${JSON.stringify(STORAGE_KEY + ":locale")});l=l||(d&&d.locale);if(l==="ar"||l==="en"){h.dir=l==="ar"?"rtl":"ltr";h.lang=l;}}catch(e){}`;
 
   return (
     <html

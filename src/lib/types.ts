@@ -1,4 +1,4 @@
-export type Locale = "fr" | "ar";
+export type Locale = "fr" | "ar" | "en";
 export type ThemeMode = "light" | "dark";
 export type WhatsAppLang = "darija" | "fr" | "ar";
 export type BillingCycle = "monthly" | "quarterly" | "annual";

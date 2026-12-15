@@ -97,7 +97,9 @@ export function SitePreloader() {
           "اتصال آمن ومشفر...",
           "مزامنة بيانات الإقامة...",
         ]
-      : [
+      : locale === "en"
+        ? ["Setting up your workspace…", "Connecting securely…", "Syncing building data…"]
+        : [
           "Initialisation de l'espace...",
           "Connexion sécurisée...",
           "Synchronisation des données...",

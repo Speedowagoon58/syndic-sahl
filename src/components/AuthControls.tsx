@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LogIn } from "lucide-react";
 import { UserButton, useUser } from "@clerk/nextjs";
 import { useApp } from "@/context/AppContext";
+import type { Locale } from "@/lib/types";
 import { useAuthEnabled } from "@/components/AuthAvailability";
 
 function GoogleGlyph() {
@@ -32,11 +33,12 @@ function GoogleGlyph() {
 
 function ClerkAuthControlsInner({
   variant,
-  isAr,
+  locale,
 }: {
   variant: "sidebar" | "header";
-  isAr: boolean;
+  locale: Locale;
 }) {
+  const isAr = locale === "ar";
   const { isLoaded, isSignedIn, user } = useUser();
 
   if (!isLoaded) {
@@ -56,7 +58,7 @@ function ClerkAuthControlsInner({
       user.fullName ||
       user.firstName ||
       user.primaryEmailAddress?.emailAddress ||
-      (isAr ? "حسابي" : "Mon compte");
+      (isAr ? "حسابي" : locale === "en" ? "My account" : "Mon compte");
 
     if (variant === "header") {
       return (
@@ -91,7 +93,7 @@ function ClerkAuthControlsInner({
         className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
       >
         <GoogleGlyph />
-        <span>{isAr ? "دخول Google" : "Connexion"}</span>
+        <span>{isAr ? "دخول Google" : locale === "en" ? "Sign in" : "Connexion"}</span>
       </Link>
     );
   }
@@ -102,7 +104,7 @@ function ClerkAuthControlsInner({
       className="flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-800 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 transition-colors"
     >
       <GoogleGlyph />
-      <span>{isAr ? "الدخول بحساب Google" : "Connexion / Google"}</span>
+      <span>{isAr ? "الدخول بحساب Google" : locale === "en" ? "Sign in with Google" : "Connexion / Google"}</span>
     </Link>
   );
 }
@@ -130,10 +132,10 @@ export function AuthControls({
         }
       >
         <LogIn className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
-        <span>{isAr ? "دخول" : "Connexion"}</span>
+        <span>{isAr ? "دخول" : locale === "en" ? "Sign in" : "Connexion"}</span>
       </Link>
     );
   }
 
-  return <ClerkAuthControlsInner variant={variant} isAr={isAr} />;
+  return <ClerkAuthControlsInner variant={variant} locale={locale} />;
 }

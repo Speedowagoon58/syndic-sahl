@@ -17,6 +17,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { AuthControls } from "@/components/AuthControls";
 import { APP_NAME, APP_NAME_AR, isLifetimeExpiry } from "@/lib/config";
 import { formatDateShort } from "@/lib/calculations";
@@ -31,7 +32,6 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
   const {
     t,
     locale,
-    setLocale,
     theme,
     toggleTheme,
     cloudConnected,
@@ -104,30 +104,7 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
               )}
             </button>
 
-            <div className="inline-flex rounded-md border border-zinc-200/90 bg-zinc-100/80 p-0.5 text-[11px] font-medium dark:border-zinc-700 dark:bg-zinc-800">
-              <button
-                type="button"
-                onClick={() => setLocale("fr")}
-                className={`rounded-xs px-2 py-0.5 transition-colors ${
-                  locale === "fr"
-                    ? "bg-white text-zinc-950 shadow-2xs dark:bg-zinc-950 dark:text-zinc-100"
-                    : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400"
-                }`}
-              >
-                FR
-              </button>
-              <button
-                type="button"
-                onClick={() => setLocale("ar")}
-                className={`rounded-xs px-2 py-0.5 transition-colors ${
-                  locale === "ar"
-                    ? "bg-white text-zinc-950 shadow-2xs dark:bg-zinc-950 dark:text-zinc-100"
-                    : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400"
-                }`}
-              >
-                ع
-              </button>
-            </div>
+            <LanguageSwitcher />
           </div>
         </div>
 
@@ -172,7 +149,7 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
         {/* Navigation Links */}
         <nav className="flex-1 space-y-0.5 px-3 py-4">
           <p className="px-2.5 pb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500">
-            {locale === "ar" ? "التسيير" : "Gestion"}
+            {locale === "ar" ? "التسيير" : locale === "en" ? "Management" : "Gestion"}
           </p>
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -265,7 +242,7 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
                   (isLifetimeExpiry(activeBuilding.planExpiresAt)
                     ? locale === "ar"
                       ? "مجاني مدى الحياة • VIP"
-                      : "Offert à vie • VIP"
+                      : locale === "en" ? "Free for life • VIP" : "Offert à vie • VIP"
                     : activeBuilding.planExpiresAt
                     ? `${t.banners.activeUntil} ${formatDateShort(
                         activeBuilding.planExpiresAt,
@@ -411,13 +388,7 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => setLocale(locale === "fr" ? "ar" : "fr")}
-              className="rounded-lg border border-zinc-200 bg-white px-2 py-1 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 lg:hidden"
-            >
-              {locale === "fr" ? "ع" : "FR"}
-            </button>
+            <LanguageSwitcher className="lg:hidden" />
           </div>
         </header>
 

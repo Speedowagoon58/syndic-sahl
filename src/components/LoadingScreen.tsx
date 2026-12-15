@@ -1,12 +1,13 @@
 "use client";
 
 import React from "react";
+import type { Locale } from "@/lib/types";
 import { APP_NAME, APP_NAME_AR } from "@/lib/config";
 
 export interface LoadingScreenProps {
   progress?: number;
   statusText?: string;
-  locale?: "fr" | "ar";
+  locale?: Locale;
   exiting?: boolean;
   overlay?: boolean;
 }
@@ -28,7 +29,7 @@ export function LoadingScreen({
 
   const defaultStatus = isAr
     ? "تهيئة الفضاء الخاص..."
-    : "Initialisation de l'espace...";
+    : locale === "en" ? "Setting up your workspace…" : "Initialisation de l'espace...";
 
   return (
     <div
@@ -54,7 +55,7 @@ export function LoadingScreen({
 
         <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-600 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-600 dark:bg-emerald-400" />
-          <span>{isAr ? "القانون 18-00" : "Loi 18-00"}</span>
+          <span>{isAr ? "القانون 18-00" : locale === "en" ? "Law 18-00" : "Loi 18-00"}</span>
         </div>
       </header>
 

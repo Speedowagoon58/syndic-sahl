@@ -58,7 +58,7 @@ export function formatMonthLabel(monthKey: string, locale: Locale): string {
 
 export function formatMAD(amount: number, locale: Locale): string {
   const rounded = Math.round(amount * 100) / 100;
-  const formatted = new Intl.NumberFormat(locale === "ar" ? "fr-MA" : "fr-MA", {
+  const formatted = new Intl.NumberFormat(locale === "en" ? "en-GB" : "fr-MA", {
     minimumFractionDigits: Number.isInteger(rounded) ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(rounded);
@@ -69,7 +69,7 @@ export function formatDateShort(isoDate: string, locale: Locale): string {
   if (!isoDate) return "";
   const parsed = new Date(isoDate);
   if (Number.isNaN(parsed.getTime())) return isoDate;
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar-MA" : "fr-MA", {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-MA" : locale === "en" ? "en-GB" : "fr-MA", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -80,7 +80,7 @@ export function formatDateTimeShort(isoDate: string, locale: Locale): string {
   if (!isoDate) return "";
   const parsed = new Date(isoDate);
   if (Number.isNaN(parsed.getTime())) return isoDate;
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar-MA" : "fr-MA", {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-MA" : locale === "en" ? "en-GB" : "fr-MA", {
     day: "2-digit",
     month: "short",
     year: "numeric",

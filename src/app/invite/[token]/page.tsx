@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Building2, CheckCircle2, Lock, Moon, ShieldAlert, Sun } from "lucide-react";
 import { UserButton, useUser } from "@clerk/nextjs";
 import { useApp } from "@/context/AppContext";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useAuthEnabled } from "@/components/AuthAvailability";
 import type { MemberRole, MemberStatus } from "@/lib/types";
 
@@ -102,12 +103,12 @@ function ClerkInviteAcceptor({
         <p className="font-semibold text-amber-900 dark:text-amber-300">
           {isAr
             ? "البريد الإلكتروني المتصل غير مطابق للدعوة"
-            : "Adresse e-mail différente de l'invitation"}
+            : locale === "en" ? "Your email address does not match the invitation" : "Adresse e-mail différente de l'invitation"}
         </p>
         <p className="text-amber-800 dark:text-amber-200/90">
           {isAr
             ? `الدعوة مخصصة لـ ${mismatchInfo.expectedEmail} بينما أنت متصل بـ ${mismatchInfo.currentEmail}. غيّر الحساب للدخول.`
-            : `Cette invitation est réservée à ${mismatchInfo.expectedEmail}, mais vous êtes connecté avec ${mismatchInfo.currentEmail}. Changez de compte ci-dessous.`}
+            : locale === "en" ? `This invitation is for ${mismatchInfo.expectedEmail}, but you’re signed in as ${mismatchInfo.currentEmail}. Switch accounts below.` : `Cette invitation est réservée à ${mismatchInfo.expectedEmail}, mais vous êtes connecté avec ${mismatchInfo.currentEmail}. Changez de compte ci-dessous.`}
         </p>
         <div className="flex items-center justify-between pt-1">
           <span className="truncate font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
@@ -123,7 +124,7 @@ function ClerkInviteAcceptor({
     return (
       <div className="mt-5 flex items-center justify-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
         <CheckCircle2 className="h-4 w-4" />
-        <span>{isAr ? "تم تفعيل الولوج، جاري التوجيه..." : "Accès activé, redirection..."}</span>
+        <span>{isAr ? "تم تفعيل الولوج، جاري التوجيه..." : locale === "en" ? "Access activated. Redirecting…" : "Accès activé, redirection..."}</span>
       </div>
     );
   }
@@ -133,14 +134,14 @@ function ClerkInviteAcceptor({
       <p className="mt-5 text-center text-xs text-red-600 dark:text-red-400">
         {isAr
           ? "تعذر قبول الدعوة. تأكد من صلاحية الرابط."
-          : "Impossible d'accepter cette invitation."}
+          : locale === "en" ? "Could not accept this invitation." : "Impossible d'accepter cette invitation."}
       </p>
     );
   }
 
   return (
     <p className="mt-5 text-center text-xs text-zinc-500 dark:text-zinc-400">
-      {isAr ? "جاري تفعيل الدعوة..." : "Activation de votre accès..."}
+      {isAr ? "جاري تفعيل الدعوة..." : locale === "en" ? "Activating your access…" : "Activation de votre accès..."}
     </p>
   );
 }
@@ -149,7 +150,7 @@ export default function AcceptInvitePage() {
   const params = useParams<{ token: string }>();
   const token = typeof params?.token === "string" ? params.token : "";
   const authEnabled = useAuthEnabled();
-  const { locale, setLocale, theme, toggleTheme, t } = useApp();
+  const { locale, theme, toggleTheme, t } = useApp();
   const isAr = locale === "ar";
 
   const [loading, setLoading] = useState(true);
@@ -216,30 +217,7 @@ export default function AcceptInvitePage() {
             )}
           </button>
 
-          <div className="inline-flex rounded-md border border-zinc-200 bg-white p-0.5 text-xs font-medium dark:border-zinc-700 dark:bg-zinc-900">
-            <button
-              type="button"
-              onClick={() => setLocale("fr")}
-              className={`rounded-xs px-2.5 py-0.5 ${
-                locale === "fr"
-                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                  : "text-zinc-500 dark:text-zinc-400"
-              }`}
-            >
-              FR
-            </button>
-            <button
-              type="button"
-              onClick={() => setLocale("ar")}
-              className={`rounded-xs px-2.5 py-0.5 ${
-                locale === "ar"
-                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                  : "text-zinc-500 dark:text-zinc-400"
-              }`}
-            >
-              العربية
-            </button>
-          </div>
+          <LanguageSwitcher />
         </div>
       </header>
 
@@ -258,15 +236,15 @@ export default function AcceptInvitePage() {
                 {errorKind === "revoked"
                   ? isAr
                     ? "تم إلغاء هذه الدعوة"
-                    : "Invitation révoquée"
+                    : locale === "en" ? "Invitation revoked" : "Invitation révoquée"
                   : isAr
                   ? "رابط الدعوة غير صالح"
-                  : "Invitation introuvable"}
+                  : locale === "en" ? "Invitation not found" : "Invitation introuvable"}
               </h1>
               <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
                 {isAr
                   ? "اطلب من السانديك أو مساعده إرسال دعوة جديدة."
-                  : "Demandez au syndic ou à son adjoint un nouveau lien d'invitation."}
+                  : locale === "en" ? "Ask your building manager or their assistant for a new invitation link." : "Demandez au syndic ou à son adjoint un nouveau lien d'invitation."}
               </p>
               <Link
                 href="/"
@@ -300,7 +278,7 @@ export default function AcceptInvitePage() {
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-zinc-500 dark:text-zinc-400">
-                    {isAr ? "البريد المدعو" : "Compte invité"}
+                    {isAr ? "البريد المدعو" : locale === "en" ? "Invited account" : "Compte invité"}
                   </span>
                   <span className="font-mono text-zinc-800 dark:text-zinc-200">
                     {meta.maskedEmail}
@@ -316,7 +294,7 @@ export default function AcceptInvitePage() {
                   <span>
                     {isAr
                       ? "تفعيل الحساب متاح على النسخة السحابية."
-                      : "Connexion requise sur l'environnement cloud."}
+                      : locale === "en" ? "Sign in on the online version to accept the invitation." : "Connexion requise sur l'environnement cloud."}
                   </span>
                 </div>
               )}

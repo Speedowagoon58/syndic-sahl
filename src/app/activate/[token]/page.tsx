@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { CheckCircle2, KeyRound, Lock, Moon, ShieldAlert, Sun } from "lucide-react";
 import { UserButton, useUser } from "@clerk/nextjs";
 import { useApp } from "@/context/AppContext";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useAuthEnabled } from "@/components/AuthAvailability";
 import { APP_NAME, APP_NAME_AR, LIFETIME_TRIAL_DAYS } from "@/lib/config";
 
@@ -101,12 +102,12 @@ function ClerkAccessActivator({
         <p className="font-semibold text-amber-900 dark:text-amber-300">
           {isAr
             ? "البريد الإلكتروني غير مطابق للدعوة"
-            : "Adresse e-mail différente de l'invitation"}
+            : locale === "en" ? "Your email address does not match the invitation" : "Adresse e-mail différente de l'invitation"}
         </p>
         <p className="text-amber-800 dark:text-amber-200/90">
           {isAr
             ? `هذه الدعوة مخصصة لـ ${mismatchInfo.expectedEmail} بينما أنت متصل بـ ${mismatchInfo.currentEmail}. غيّر الحساب للمتابعة.`
-            : `Cet accès essai est réservé à ${mismatchInfo.expectedEmail}, mais vous êtes connecté avec ${mismatchInfo.currentEmail}. Changez de compte ci-dessous.`}
+            : locale === "en" ? `This trial access is for ${mismatchInfo.expectedEmail}, but you’re signed in as ${mismatchInfo.currentEmail}. Switch accounts below.` : `Cet accès essai est réservé à ${mismatchInfo.expectedEmail}, mais vous êtes connecté avec ${mismatchInfo.currentEmail}. Changez de compte ci-dessous.`}
         </p>
         <div className="flex items-center justify-between pt-1">
           <span className="truncate font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
@@ -125,7 +126,7 @@ function ClerkAccessActivator({
         <span>
           {isAr
             ? "تم تفعيل الولوج التجريبي، جاري التوجيه..."
-            : "Accès essai activé, redirection..."}
+            : locale === "en" ? "Trial access activated. Redirecting…" : "Accès essai activé, redirection..."}
         </span>
       </div>
     );
@@ -136,14 +137,14 @@ function ClerkAccessActivator({
       <p className="mt-5 text-center text-xs text-red-600 dark:text-red-400">
         {isAr
           ? "تعذر تفعيل هذا الرابط."
-          : "Impossible d'activer cet accès."}
+          : locale === "en" ? "Could not activate access." : "Impossible d'activer cet accès."}
       </p>
     );
   }
 
   return (
     <p className="mt-5 text-center text-xs text-zinc-500 dark:text-zinc-400">
-      {isAr ? "جاري تفعيل الولوج..." : "Activation de votre accès essai..."}
+      {isAr ? "جاري تفعيل الولوج..." : locale === "en" ? "Activating your trial access…" : "Activation de votre accès essai..."}
     </p>
   );
 }
@@ -152,7 +153,7 @@ export default function ActivateTrialPage() {
   const params = useParams<{ token: string }>();
   const token = typeof params?.token === "string" ? params.token : "";
   const authEnabled = useAuthEnabled();
-  const { locale, setLocale, theme, toggleTheme, t } = useApp();
+  const { locale, theme, toggleTheme, t } = useApp();
   const isAr = locale === "ar";
 
   const [loading, setLoading] = useState(true);
@@ -222,13 +223,7 @@ export default function ActivateTrialPage() {
               <Moon className="h-3.5 w-3.5" />
             )}
           </button>
-          <button
-            type="button"
-            onClick={() => setLocale(isAr ? "fr" : "ar")}
-            className="rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-          >
-            {isAr ? "FR" : "العربية"}
-          </button>
+          <LanguageSwitcher />
         </div>
       </header>
 
@@ -245,14 +240,14 @@ export default function ActivateTrialPage() {
                 {errorKind === "revoked"
                   ? isAr
                     ? "تم إلغاء هذا الولوج"
-                    : "Accès révoqué"
+                    : locale === "en" ? "Access revoked" : "Accès révoqué"
                   : errorKind === "pending"
                   ? isAr
                     ? "الطلب قيد المراجعة"
-                    : "Demande en attente de validation"
+                    : locale === "en" ? "Request awaiting approval" : "Demande en attente de validation"
                   : isAr
                   ? "رابط التفعيل غير صالح"
-                  : "Lien d'activation introuvable"}
+                  : locale === "en" ? "Activation link not found" : "Lien d'activation introuvable"}
               </h1>
               <Link
                 href="/"
@@ -271,7 +266,7 @@ export default function ActivateTrialPage() {
                 )}
               </div>
               <h1 className="mt-4 text-center text-base font-semibold text-zinc-950 dark:text-zinc-100">
-                {meta.buildingName || (isAr ? "تفعيل التجربة المجانية" : "Activation essai gratuit")}
+                {meta.buildingName || (isAr ? "تفعيل التجربة المجانية" : locale === "en" ? "Activate your free trial" : "Activation essai gratuit")}
               </h1>
               {meta.city && (
                 <p className="mt-0.5 text-center text-xs text-zinc-400">{meta.city}</p>
@@ -283,21 +278,21 @@ export default function ActivateTrialPage() {
                     {meta.trialDays >= LIFETIME_TRIAL_DAYS
                       ? isAr
                         ? "نوع الولوج"
-                        : "Accès offert"
+                        : locale === "en" ? "Free access" : "Accès offert"
                       : isAr
                       ? "المدة التجريبية"
-                      : "Essai offert"}
+                      : locale === "en" ? "Free trial" : "Essai offert"}
                   </span>
                   <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                     {meta.trialDays >= LIFETIME_TRIAL_DAYS
                       ? isAr
                         ? "مجاني مدى الحياة (VIP)"
-                        : "Gratuit à vie (VIP)"
-                      : `${meta.trialDays} ${isAr ? "يوماً" : "jours"}`}
+                        : locale === "en" ? "Free lifetime access (VIP)" : "Gratuit à vie (VIP)"
+                      : `${meta.trialDays} ${isAr ? "يوماً" : locale === "en" ? "days" : "jours"}`}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-zinc-500">{isAr ? "البريد المدعو" : "E-mail invité"}</span>
+                  <span className="text-zinc-500">{isAr ? "البريد المدعو" : locale === "en" ? "Invited email" : "E-mail invité"}</span>
                   <span className="font-mono text-zinc-700 dark:text-zinc-300">
                     {meta.maskedEmail}
                   </span>
@@ -311,7 +306,7 @@ export default function ActivateTrialPage() {
                   href="/"
                   className="mt-5 flex w-full items-center justify-center rounded-lg bg-zinc-900 px-4 py-2.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
                 >
-                  {isAr ? "متابعة في الوضع المحلي" : "Continuer en mode local"}
+                  {isAr ? "متابعة في الوضع المحلي" : locale === "en" ? "Continue in local mode" : "Continuer en mode local"}
                 </Link>
               )}
             </div>

@@ -89,7 +89,9 @@ export function buildPaymentsCsv(
           "تاريخ الأداء",
           "ملاحظة",
         ]
-      : [
+      : locale === "en"
+        ? ["Receipt no.","Month","Unit","Resident","Amount (MAD)","Method","Payment date","Note"]
+        : [
           "N° Reçu",
           "Mois",
           "Lot",
@@ -136,7 +138,9 @@ export function buildArrearsCsv(
           "عدد الأشهر",
           "المبلغ المستحق (درهم)",
         ]
-      : [
+      : locale === "en"
+        ? ["Unit","Resident","Phone","Billing cycle","Unpaid months","Number of months","Amount due (MAD)"]
+        : [
           "Lot",
           "Résident",
           "Téléphone",
@@ -182,10 +186,12 @@ export function buildExpensesCsv(
   const headers =
     locale === "ar"
       ? ["التاريخ", "الفئة", "الوصف", "المبلغ (درهم)", "وثيقة مرفقة"]
-      : ["Date", "Catégorie", "Description", "Montant (MAD)", "Justificatif"];
+      : locale === "en"
+        ? ["Date","Category","Description","Amount (MAD)","Receipt attached"]
+        : ["Date", "Catégorie", "Description", "Montant (MAD)", "Justificatif"];
 
-  const yesLabel = locale === "ar" ? "نعم" : "Oui";
-  const noLabel = locale === "ar" ? "لا" : "Non";
+  const yesLabel = locale === "ar" ? "نعم" : locale === "en" ? "Yes" : "Oui";
+  const noLabel = locale === "ar" ? "لا" : locale === "en" ? "No" : "Non";
 
   const rows = sorted.map((e) => [
     formatDateShort(e.expenseDate, locale),

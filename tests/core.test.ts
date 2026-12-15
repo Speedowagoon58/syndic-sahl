@@ -27,6 +27,7 @@ import {
   normalizeMoroccoPhone,
 } from "../src/lib/whatsapp";
 import { translations } from "../src/lib/i18n";
+import { loadAppData, resetDemoAppData, saveLocale } from "../src/lib/storage";
 import {
   canIdentityCreateBuilding,
   isFounderIdentity,
@@ -353,7 +354,7 @@ describe("whatsapp", () => {
 });
 
 describe("i18n parity", () => {
-  it("keeps fr and ar keys 100% symmetrical with non-empty strings", () => {
+  it("keeps French, Arabic and English keys symmetrical with non-empty strings", () => {
     function walkCompare(a: unknown, b: unknown, keyPath: string) {
       if (typeof a === "string") {
         assert.equal(typeof b, "string", `Expected string at ${keyPath}`);
@@ -382,6 +383,7 @@ describe("i18n parity", () => {
       }
     }
     walkCompare(translations.fr, translations.ar, "");
+    walkCompare(translations.fr, translations.en, "");
   });
 });
 
@@ -642,4 +644,29 @@ it("requires the exact account and building and a supported duration for timed g
   assert.deepEqual(readSyndicDirectoryPlanGrant({ ...grant, planExpiresAt: "2099-12-31" }), grant);
   assert.equal(readSyndicDirectoryPlanGrant({ ...grant, months: 24 }), null);
   assert.equal(readSyndicDirectoryPlanGrant({ ...grant, userId: "" }), null);
+});
+
+describe("web language preference", () => {
+  it("keeps English across reload, navigation-independent storage and demo reset", () => {
+    const values = new Map<string, string>();
+    const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: { localStorage: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => values.set(key, value),
+      } },
+    });
+    try {
+      assert.equal(loadAppData().locale, "fr");
+      saveLocale("en");
+      assert.equal(loadAppData().locale, "en");
+      assert.equal(resetDemoAppData().locale, "en");
+      saveLocale("ar");
+      assert.equal(loadAppData().locale, "ar");
+    } finally {
+      if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+      else Reflect.deleteProperty(globalThis, "window");
+    }
+  });
 });

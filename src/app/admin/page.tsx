@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Check, Copy, Eye, KeyRound, Lock, MessageCircle, Moon, Plus, ShieldAlert, Sun, X } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
 import { useApp } from "@/context/AppContext";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useAuthEnabled } from "@/components/AuthAvailability";
 import { AuthControls } from "@/components/AuthControls";
 import { isLifetimeExpiry, LIFETIME_EXPIRES_ISO, LIFETIME_TRIAL_DAYS, PLANS, TRIAL_DAYS } from "@/lib/config";
@@ -27,7 +28,7 @@ function computeFutureTrialIso(days = TRIAL_DAYS): string {
 
 function ClerkAdminGate({ children }: { children: React.ReactNode }) {
   const { isLoaded, isSignedIn } = useUser();
-  const { workspaceReady, cloudConnected, isFounder, locale, setLocale, t, theme, toggleTheme } =
+  const { workspaceReady, cloudConnected, isFounder, t, theme, toggleTheme } =
     useApp();
 
   if (!isLoaded || !workspaceReady) {
@@ -96,13 +97,7 @@ function ClerkAdminGate({ children }: { children: React.ReactNode }) {
           </Link>
           <div className="flex items-center gap-2">
             <AuthControls variant="header" />
-            <button
-              type="button"
-              onClick={() => setLocale(locale === "fr" ? "ar" : "fr")}
-              className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-            >
-              {locale === "fr" ? "العربية" : "FR"}
-            </button>
+            <LanguageSwitcher />
             <button
               type="button"
               onClick={toggleTheme}
@@ -152,7 +147,6 @@ function AdminDashboardContent() {
     isFounder,
     data,
     locale,
-    setLocale,
     whatsappLang,
     theme,
     toggleTheme,
@@ -189,7 +183,7 @@ function AdminDashboardContent() {
   const [selectedSyndic, setSelectedSyndic] = useState<DirectoryAccount | null>(null);
   const [pendingLifetime, setPendingLifetime] = useState<{ buildingId: string; userId: string | null; months?: 6 | 12 } | null>(null);
   const [lifetimeBusy, setLifetimeBusy] = useState(false);
-  const directoryLabel = (fr: string, ar: string) => locale === "fr" ? fr : ar;
+  const directoryLabel = (fr: string, ar: string, en: string) => ({ fr, ar, en })[locale];
   const selectedGrant = selectedSyndic?.email
     ? accessGrants.find((grant) => grant.email.toLowerCase() === selectedSyndic.email.toLowerCase())
     : undefined;
@@ -406,7 +400,7 @@ function AdminDashboardContent() {
       const result = await response.json();
       if (response.status === 409) {
         setPendingLifetime(null);
-        showToast(directoryLabel("Cet immeuble bénéficie déjà du VIP à vie.", "هذا المبنى لديه بالفعل اشتراك مدى الحياة."));
+        showToast(directoryLabel("Cet immeuble bénéficie déjà du VIP à vie.", "هذا المبنى لديه بالفعل اشتراك مدى الحياة.", "This building already has free lifetime VIP."));
         return;
       }
       if (!response.ok || !result.ok || result.buildingId !== buildingId ||
@@ -572,13 +566,7 @@ function AdminDashboardContent() {
 
           <div className="flex items-center gap-2">
             <AuthControls variant="header" />
-            <button
-              type="button"
-              onClick={() => setLocale(locale === "fr" ? "ar" : "fr")}
-              className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-            >
-              {locale === "fr" ? "العربية" : "FR"}
-            </button>
+            <LanguageSwitcher />
             <button
               type="button"
               onClick={toggleTheme}
@@ -642,52 +630,52 @@ function AdminDashboardContent() {
         {cloudConnected && isFounder && (
           <section aria-labelledby="syndic-directory" className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
             <h2 id="syndic-directory" className="text-sm font-semibold">
-              {directoryLabel("Comptes syndics inscrits", "حسابات السنديك المسجّلة")}
+              {directoryLabel("Comptes syndics inscrits", "حسابات السنديك المسجّلة", "Registered building managers")}
             </h2>
             <p className="mt-1 text-xs text-zinc-500">
-              {directoryLabel("Sélectionnez un compte pour gérer son accès ou les abonnements de ses immeubles.", "اختر حسابًا لإدارة وصوله أو اشتراكات عماراته.")}
+              {directoryLabel("Sélectionnez un compte pour gérer son accès ou les abonnements de ses immeubles.", "اختر حسابًا لإدارة وصوله أو اشتراكات عماراته.", "Select an account to manage its access or its buildings’ subscriptions.")}
             </p>
             <Link href={"/admin/demo?lang=" + locale} className="mt-2 inline-flex text-xs font-semibold underline underline-offset-2">
-              {directoryLabel("Tester avec des profils fictifs", "اختبر باستخدام حسابات تجريبية")}
+              {directoryLabel("Tester avec des profils fictifs", "اختبر باستخدام حسابات تجريبية", "Try with dummy profiles")}
             </Link>
             <form onSubmit={(event) => { event.preventDefault(); void searchSyndics(directoryQuery); }} className="mt-3 flex flex-wrap gap-2">
-              <input type="search" maxLength={120} aria-label={directoryLabel("Nom ou e-mail", "الاسم أو البريد الإلكتروني")}
-                placeholder={directoryLabel("Nom ou e-mail", "الاسم أو البريد الإلكتروني")}
+              <input type="search" maxLength={120} aria-label={directoryLabel("Nom ou e-mail", "الاسم أو البريد الإلكتروني", "Name or email")}
+                placeholder={directoryLabel("Nom ou e-mail", "الاسم أو البريد الإلكتروني", "Name or email")}
                 value={directoryQuery} onChange={(event) => setDirectoryQuery(event.target.value)}
                 className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700" />
               <button type="submit" disabled={directoryBusy} className="rounded-lg bg-zinc-900 px-3 py-2 text-xs font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900">
-                {directoryLabel("Rechercher / afficher", "بحث / عرض")}
+                {directoryLabel("Rechercher / afficher", "بحث / عرض", "Search / show all")}
               </button>
             </form>
             {directoryBusy && <p role="status" className="mt-2 text-xs">{t.common.loading}</p>}
             {directoryError && <p role="alert" className="mt-2 text-xs text-red-600">{t.common.syncErrorToast}</p>}
-            {directoryAccounts?.length === 0 && <p className="mt-3 text-xs">{directoryLabel("Aucun compte trouvé.", "لم يتم العثور على أي حساب.")}</p>}
+            {directoryAccounts?.length === 0 && <p className="mt-3 text-xs">{directoryLabel("Aucun compte trouvé.", "لم يتم العثور على أي حساب.", "No accounts found.")}</p>}
             <ul className="mt-2 divide-y divide-zinc-100 dark:divide-zinc-800">
               {directoryAccounts?.map((account) => (
                 <li key={account.id}>
                   <button type="button" aria-pressed={selectedSyndic?.id === account.id}
                     onClick={() => selectSyndic(account)}
                     className="w-full break-words rounded-lg px-2 py-2 text-start text-xs hover:bg-zinc-100 aria-pressed:bg-zinc-100 dark:hover:bg-zinc-800 dark:aria-pressed:bg-zinc-800">
-                    <span className="block font-semibold">{account.fullName || account.email || directoryLabel("Compte sans nom", "حساب بدون اسم")}</span>
-                    <span className="block text-zinc-500">{account.email || directoryLabel("E-mail principal non vérifié", "البريد الرئيسي غير مؤكّد")}</span>
+                    <span className="block font-semibold">{account.fullName || account.email || directoryLabel("Compte sans nom", "حساب بدون اسم", "Unnamed account")}</span>
+                    <span className="block text-zinc-500">{account.email || directoryLabel("E-mail principal non vérifié", "البريد الرئيسي غير مؤكّد", "Primary email not verified")}</span>
                   </button>
                 </li>
               ))}
             </ul>
             {directoryNext !== null && (
               <button type="button" disabled={directoryBusy} onClick={() => void searchSyndics(directoryTerm, directoryNext)} className="mt-2 text-xs font-medium underline">
-                {directoryLabel("Afficher plus", "عرض المزيد")}
+                {directoryLabel("Afficher plus", "عرض المزيد", "Show more")}
               </button>
             )}
             {selectedSyndic && (
               <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-zinc-100 pt-3 text-xs dark:border-zinc-800">
                 <span>{selectedSyndic.fullName || selectedSyndic.email}</span>
-                {selectedSyndic.email && <a className="underline" href="#syndic-access-form">{directoryLabel("Accès et coordonnées", "الوصول وبيانات الاتصال")}</a>}
+                {selectedSyndic.email && <a className="underline" href="#syndic-access-form">{directoryLabel("Accès et coordonnées", "الوصول وبيانات الاتصال", "Access and contact details")}</a>}
                 {selectedSyndic.buildingIds.length > 0
-                  ? <a className="underline" href="#syndic-building-subscriptions">{directoryLabel("Abonnements des immeubles", "اشتراكات العمارات")}</a>
-                  : <span>{directoryLabel("Aucun immeuble associé", "لا توجد عمارة مرتبطة")}</span>}
+                  ? <a className="underline" href="#syndic-building-subscriptions">{directoryLabel("Abonnements des immeubles", "اشتراكات العمارات", "Building subscriptions")}</a>
+                  : <span>{directoryLabel("Aucun immeuble associé", "لا توجد عمارة مرتبطة", "No linked buildings")}</span>}
                 <button type="button" className="underline" onClick={() => { setPendingLifetime(null); setSelectedSyndic(null); setGrantEmail(""); setGrantName(""); setGrantBuilding(""); setGrantPhone(""); setGrantTrialDays(TRIAL_DAYS); setGrantMaxBuildings(1); }}>
-                  {directoryLabel("Effacer la sélection", "إلغاء التحديد")}
+                  {directoryLabel("Effacer la sélection", "إلغاء التحديد", "Clear selection")}
                 </button>
               </div>
             )}
@@ -734,7 +722,7 @@ function AdminDashboardContent() {
                 type="text"
                 value={grantName}
                 onChange={(e) => setGrantName(e.target.value)}
-                placeholder="M. Ahmed"
+                placeholder={directoryLabel("M. Ahmed", "السيد أحمد", "Mr. Ahmed")}
                 className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
               />
             </div>
@@ -746,7 +734,7 @@ function AdminDashboardContent() {
                 type="text"
                 value={grantBuilding}
                 onChange={(e) => setGrantBuilding(e.target.value)}
-                placeholder="Résidence Atlas"
+                placeholder={directoryLabel("Résidence Atlas", "إقامة الأطلس", "Atlas Residence")}
                 className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
               />
             </div>
@@ -793,10 +781,10 @@ function AdminDashboardContent() {
             <div className="sm:col-span-6 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 {[
-                  { days: 90, label: locale === "ar" ? "90 يوماً (عادي)" : "90j (Standard)", vip: false },
-                  { days: 180, label: locale === "ar" ? "180 يوماً (6 أشهر)" : "180j (6 mois)", vip: false },
-                  { days: 365, label: locale === "ar" ? "365 يوماً (سنة)" : "365j (1 an)", vip: false },
-                  { days: LIFETIME_TRIAL_DAYS, label: locale === "ar" ? "مجاني مدى الحياة (VIP)" : "Gratuit à vie (VIP)", vip: true },
+                  { days: 90, label: locale === "ar" ? "90 يوماً (عادي)" : locale === "en" ? "90 days (standard)" : "90j (Standard)", vip: false },
+                  { days: 180, label: locale === "ar" ? "180 يوماً (6 أشهر)" : locale === "en" ? "180 days (6 months)" : "180j (6 mois)", vip: false },
+                  { days: 365, label: locale === "ar" ? "365 يوماً (سنة)" : locale === "en" ? "365 days (1 year)" : "365j (1 an)", vip: false },
+                  { days: LIFETIME_TRIAL_DAYS, label: locale === "ar" ? "مجاني مدى الحياة (VIP)" : locale === "en" ? "Free lifetime access (VIP)" : "Gratuit à vie (VIP)", vip: true },
                 ].map((preset) => (
                   <button
                     key={preset.days}
@@ -827,7 +815,7 @@ function AdminDashboardContent() {
             {selectedGrant && (
               <button type="button" disabled={grantSubmitting} onClick={() => void saveSyndicDetails()}
                 className="rounded-lg border border-zinc-300 px-3 py-2 text-xs font-medium disabled:opacity-50 dark:border-zinc-700">
-                {directoryLabel("Enregistrer les coordonnées sans modifier l’accès", "حفظ بيانات الاتصال دون تغيير الوصول")}
+                {directoryLabel("Enregistrer les coordonnées sans modifier l’accès", "حفظ بيانات الاتصال دون تغيير الوصول", "Save contact details without changing access")}
               </button>
             )}
 
@@ -922,8 +910,8 @@ function AdminDashboardContent() {
                               ? g.trialDays >= LIFETIME_TRIAL_DAYS
                                 ? locale === "ar"
                                   ? "مجاني مدى الحياة (VIP)"
-                                  : "Gratuit à vie (VIP)"
-                                : `${g.trialDays}j`
+                                  : locale === "en" ? "Free lifetime access (VIP)" : "Gratuit à vie (VIP)"
+                                : `${g.trialDays} ${directoryLabel("j", "يومًا", "days")}`
                               : t.admin.revokeAccess}
                           </span>
                           <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
@@ -933,7 +921,7 @@ function AdminDashboardContent() {
                         </div>
                         <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                           {g.buildingName || "—"} • max {g.maxBuildings}{" "}
-                          {g.claimedAt ? `• Activé le ${formatDateShort(g.claimedAt, locale)}` : ""}
+                          {g.claimedAt ? `• ${directoryLabel("Activé le", "تم التفعيل في", "Activated on")} ${formatDateShort(g.claimedAt, locale)}` : ""}
                         </p>
                       </div>
 
@@ -1061,7 +1049,7 @@ function AdminDashboardContent() {
           </div>
           <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {selectedSyndic && !buildings.some((building) => selectedSyndic.buildingIds.includes(building.id)) && (
-              <p className="px-5 py-3 text-xs text-zinc-500">{directoryLabel("Aucun immeuble associé à ce compte.", "لا توجد عمارة مرتبطة بهذا الحساب.")}</p>
+              <p className="px-5 py-3 text-xs text-zinc-500">{directoryLabel("Aucun immeuble associé à ce compte.", "لا توجد عمارة مرتبطة بهذا الحساب.", "No buildings are linked to this account.")}</p>
             )}
             {buildings.filter((building) => !selectedSyndic || selectedSyndic.buildingIds.includes(building.id)).map((b) => {
               const unitsCount =
@@ -1104,7 +1092,7 @@ function AdminDashboardContent() {
                           (isLifetimeExpiry(b.planExpiresAt)
                             ? locale === "ar"
                               ? "مجاني مدى الحياة (VIP)"
-                              : "Gratuit à vie (VIP)"
+                              : locale === "en" ? "Free lifetime access (VIP)" : "Gratuit à vie (VIP)"
                             : `${t.banners.activePlanTitle} (${
                                 b.planExpiresAt
                                   ? formatDateShort(b.planExpiresAt, locale)
@@ -1124,7 +1112,7 @@ function AdminDashboardContent() {
                       onClick={() => setPendingLifetime({ buildingId: b.id, userId: selectedSyndic?.id ?? null })}
                       className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-950"
                     >
-                      {locale === "ar" ? "مجاني مدى الحياة" : "Gratuit à vie (VIP)"}
+                      {locale === "ar" ? "مجاني مدى الحياة" : locale === "en" ? "Free lifetime access (VIP)" : "Gratuit à vie (VIP)"}
                     </button>
                     <button
                       type="button"
@@ -1164,21 +1152,21 @@ function AdminDashboardContent() {
                   </div>
                   {pendingLifetime?.buildingId === b.id && (
                     <div className="w-full space-y-2 rounded-lg border border-emerald-200 p-3 text-xs dark:border-emerald-900" role="group"
-                      aria-label={directoryLabel("Confirmer l’abonnement", "تأكيد الاشتراك")}>
+                      aria-label={directoryLabel("Confirmer l’abonnement", "تأكيد الاشتراك", "Confirm subscription")}>
                       <p>{pendingLifetime.months
-                        ? directoryLabel(`Confirmer la prolongation de ${pendingLifetime.months} mois ?`, `تأكيد تمديد الاشتراك لمدة ${pendingLifetime.months} أشهر؟`)
-                        : directoryLabel("Accorder un accès gratuit à vie, sans paiement, à cet immeuble ?", "منح هذا المبنى اشتراكًا مجانيًا مدى الحياة بدون دفع؟")}</p>
+                        ? directoryLabel(`Confirmer la prolongation de ${pendingLifetime.months} mois ?`, `تأكيد تمديد الاشتراك لمدة ${pendingLifetime.months} أشهر؟`, `Confirm the ${pendingLifetime.months}-month extension?`)
+                        : directoryLabel("Accorder un accès gratuit à vie, sans paiement, à cet immeuble ?", "منح هذا المبنى اشتراكًا مجانيًا مدى الحياة بدون دفع؟", "Give this building free lifetime access without payment?")}</p>
                       <strong>{b.name}</strong>
                       <div className="flex flex-wrap gap-2">
                         <button type="button" disabled={lifetimeBusy} onClick={() => void applyLifetime()}
                           className="rounded-lg bg-emerald-700 px-2.5 py-1.5 font-semibold text-white disabled:opacity-40">
                           {pendingLifetime.months
-                            ? directoryLabel("Confirmer la prolongation", "تأكيد التمديد")
-                            : directoryLabel("Confirmer le VIP à vie", "تأكيد اشتراك مدى الحياة")}
+                            ? directoryLabel("Confirmer la prolongation", "تأكيد التمديد", "Confirm extension")
+                            : directoryLabel("Confirmer le VIP à vie", "تأكيد اشتراك مدى الحياة", "Confirm lifetime VIP")}
                         </button>
                         <button type="button" disabled={lifetimeBusy} onClick={() => setPendingLifetime(null)}
                           className="rounded-lg border border-zinc-300 px-2.5 py-1.5 dark:border-zinc-700">
-                          {directoryLabel("Annuler", "إلغاء")}
+                          {directoryLabel("Annuler", "إلغاء", "Cancel")}
                         </button>
                       </div>
                     </div>

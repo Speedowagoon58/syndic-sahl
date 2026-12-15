@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Building2, Clock, Lock, MessageCircle, Moon, Plus, ShieldAlert, Sun } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { AppShell } from "@/components/AppShell";
 import { AuthControls } from "@/components/AuthControls";
 import { CommunityTab } from "@/components/CommunityTab";
@@ -33,7 +34,6 @@ export default function HomePage() {
     setActiveBuildingId,
     activeTab,
     locale,
-    setLocale,
     whatsappLang,
     theme,
     toggleTheme,
@@ -49,6 +49,9 @@ export default function HomePage() {
   const [reqUnits, setReqUnits] = useState(12);
   const [reqPhone, setReqPhone] = useState("");
   const [reqSubmitting, setReqSubmitting] = useState(false);
+  const [buildingInvalid, setBuildingInvalid] = useState(false);
+  const [requestFailed, setRequestFailed] = useState(false);
+  const buildingInput = useRef<HTMLInputElement>(null);
 
   if (!hydrated || !workspaceReady) {
     return <LoadingScreen locale={locale} statusText={t.common.loading} />;
@@ -80,30 +83,7 @@ export default function HomePage() {
                 <Moon className="h-3.5 w-3.5" />
               )}
             </button>
-            <div className="inline-flex rounded-md border border-zinc-200 bg-white p-0.5 text-xs font-medium dark:border-zinc-700 dark:bg-zinc-900">
-              <button
-                type="button"
-                onClick={() => setLocale("fr")}
-                className={`rounded-xs px-2.5 py-0.5 ${
-                  locale === "fr"
-                    ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                    : "text-zinc-500 dark:text-zinc-400"
-                }`}
-              >
-                FR
-              </button>
-              <button
-                type="button"
-                onClick={() => setLocale("ar")}
-                className={`rounded-xs px-2.5 py-0.5 ${
-                  locale === "ar"
-                    ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                    : "text-zinc-500 dark:text-zinc-400"
-                }`}
-              >
-                العربية
-              </button>
-            </div>
+            <LanguageSwitcher />
           </div>
         </header>
 
@@ -131,11 +111,12 @@ export default function HomePage() {
               >
                 {t.common.signUpBtn}
               </Link>
+              <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">{t.common.signupAccessSteps}</p>
             </div>
             <div className="mt-5 border-t border-zinc-100 pt-4 dark:border-zinc-800">
               <Link
                 href="/landing"
-                className="text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                className="inline-flex min-h-11 items-center text-sm font-medium text-zinc-700 underline underline-offset-4 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white"
               >
                 {t.common.viewLandingBtn} →
               </Link>
@@ -153,20 +134,28 @@ export default function HomePage() {
 
     const handleRequestAccess = async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!reqBuilding.trim() || reqSubmitting) return;
+      if (reqSubmitting) return;
+      if (!reqBuilding.trim()) {
+        setBuildingInvalid(true);
+        buildingInput.current?.focus();
+        return;
+      }
+      setRequestFailed(false);
       setReqSubmitting(true);
-      const res = await requestPlatformAccess({
-        fullName: reqName.trim(),
-        buildingName: reqBuilding.trim(),
-        city: reqCity.trim(),
-        unitsEstimate: Number(reqUnits) || 12,
-        phone: reqPhone.trim(),
-      });
-      setReqSubmitting(false);
-      if (res.ok) {
-        showToast(t.common.accessPendingTitle);
-      } else {
-        showToast(t.common.syncErrorToast);
+      try {
+        const res = await requestPlatformAccess({
+          fullName: reqName.trim(),
+          buildingName: reqBuilding.trim(),
+          city: reqCity.trim(),
+          unitsEstimate: Number(reqUnits) || 12,
+          phone: reqPhone.trim(),
+        });
+        if (res.ok) showToast(t.common.accessPendingTitle);
+        else setRequestFailed(true);
+      } catch {
+        setRequestFailed(true);
+      } finally {
+        setReqSubmitting(false);
       }
     };
 
@@ -203,6 +192,7 @@ export default function HomePage() {
                 <span>{t.header.adminLink}</span>
               </Link>
             )}
+            <LanguageSwitcher />
             <AuthControls variant="header" />
             <button
               type="button"
@@ -229,7 +219,7 @@ export default function HomePage() {
                 {trialDaysLabel >= LIFETIME_TRIAL_DAYS
                   ? locale === "ar"
                     ? "ولوج مجاني مدى الحياة • VIP"
-                    : "Accès gratuit à vie • VIP"
+                    : locale === "en" ? "Free lifetime access • VIP" : "Accès gratuit à vie • VIP"
                   : `${t.common.accessApprovedBadge} • ${trialDaysLabel} ${t.banners.trialDaysLeft}`}
               </span>
               <h1 className="mt-3 text-base font-semibold text-zinc-950 dark:text-zinc-100">
@@ -305,38 +295,55 @@ export default function HomePage() {
                 </p>
               </div>
 
-              <form onSubmit={handleRequestAccess} className="mt-5 space-y-3">
+              <form onSubmit={handleRequestAccess} aria-busy={reqSubmitting} className="mt-5 space-y-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="access-name" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     {t.admin.grantNameLabel}
                   </label>
                   <input
+                    id="access-name"
+                    autoComplete="name"
                     type="text"
                     value={reqName}
                     onChange={(e) => setReqName(e.target.value)}
-                    placeholder="Ex: M. Hassan"
+                    placeholder={t.settings.inviteNamePlaceholder}
                     className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="access-building" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     {t.admin.grantBuildingLabel} *
                   </label>
                   <input
+                    id="access-building"
+                    ref={buildingInput}
+                    aria-invalid={buildingInvalid || undefined}
+                    aria-describedby={buildingInvalid ? "access-building-error" : undefined}
+                    onInvalid={() => setBuildingInvalid(true)}
                     type="text"
                     required
                     value={reqBuilding}
-                    onChange={(e) => setReqBuilding(e.target.value)}
+                    onChange={(e) => {
+                      setReqBuilding(e.target.value);
+                      if (e.target.value.trim()) setBuildingInvalid(false);
+                    }}
                     placeholder={t.onboarding.namePlaceholder}
                     className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                   />
+                  {buildingInvalid && (
+                    <p id="access-building-error" role="alert" className="mt-1 text-sm text-red-700 dark:text-red-300">
+                      {t.common.accessBuildingRequired}
+                    </p>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    <label htmlFor="access-city" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                       {t.settings.city}
                     </label>
                     <input
+                      id="access-city"
+                      autoComplete="address-level2"
                       type="text"
                       value={reqCity}
                       onChange={(e) => setReqCity(e.target.value)}
@@ -344,10 +351,11 @@ export default function HomePage() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    <label htmlFor="access-units" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                       {t.admin.lotsCount}
                     </label>
                     <input
+                      id="access-units"
                       type="number"
                       min={1}
                       max={500}
@@ -358,10 +366,12 @@ export default function HomePage() {
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="access-phone" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     {t.admin.grantPhoneLabel}
                   </label>
                   <input
+                    id="access-phone"
+                    autoComplete="tel"
                     type="tel"
                     value={reqPhone}
                     onChange={(e) => setReqPhone(e.target.value)}
@@ -369,6 +379,9 @@ export default function HomePage() {
                     className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                   />
                 </div>
+                {requestFailed && (
+                  <p role="alert" className="text-sm text-red-700 dark:text-red-300">{t.common.accessRequestFailed}</p>
+                )}
                 <button
                   type="submit"
                   disabled={reqSubmitting}
@@ -422,6 +435,7 @@ export default function HomePage() {
                 ))}
               </select>
             )}
+            <LanguageSwitcher />
             <AuthControls variant="header" />
             <button
               type="button"

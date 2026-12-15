@@ -212,7 +212,7 @@ export function PaymentsTab() {
           : monthsToSettle.length === 6
           ? locale === "ar"
             ? "نصف سنوي"
-            : "Semestriel"
+            : locale === "en" ? "Every six months" : "Semestriel"
           : `${monthsToSettle.length} ${t.payments.monthsLabel}`;
       const effectiveNote =
         trimmedNote ||
