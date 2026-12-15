@@ -19,6 +19,8 @@ import { ReceiptLightbox } from "@/components/ReceiptLightbox";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import type { Building, PlatformAccessGrant, SubscriptionRequest } from "@/lib/types";
 
+type DirectoryAccount = { id: string; fullName: string; email: string; buildingIds: string[] };
+
 function computeFutureTrialIso(days = TRIAL_DAYS): string {
   return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
 }
@@ -178,6 +180,75 @@ function AdminDashboardContent() {
   const [grantTrialDays, setGrantTrialDays] = useState(TRIAL_DAYS);
   const [grantMaxBuildings, setGrantMaxBuildings] = useState(1);
   const [grantSubmitting, setGrantSubmitting] = useState(false);
+  const [directoryQuery, setDirectoryQuery] = useState("");
+  const [directoryTerm, setDirectoryTerm] = useState("");
+  const [directoryAccounts, setDirectoryAccounts] = useState<DirectoryAccount[] | null>(null);
+  const [directoryNext, setDirectoryNext] = useState<number | null>(null);
+  const [directoryBusy, setDirectoryBusy] = useState(false);
+  const [directoryError, setDirectoryError] = useState(false);
+  const [selectedSyndic, setSelectedSyndic] = useState<DirectoryAccount | null>(null);
+  const directoryLabel = (fr: string, ar: string) => locale === "fr" ? fr : ar;
+  const selectedGrant = selectedSyndic?.email
+    ? accessGrants.find((grant) => grant.email.toLowerCase() === selectedSyndic.email.toLowerCase())
+    : undefined;
+
+  async function searchSyndics(query: string, offset = 0) {
+    if (directoryBusy) return;
+    setDirectoryBusy(true);
+    setDirectoryError(false);
+    try {
+      const params = new URLSearchParams({ q: query.trim(), offset: String(offset) });
+      const response = await fetch("/api/admin/syndics?" + params, { cache: "no-store" });
+      if (!response.ok) throw new Error("directory_unavailable");
+      const result: { users: DirectoryAccount[]; nextOffset: number | null } = await response.json();
+      setDirectoryAccounts((previous) => offset ? [...(previous ?? []), ...result.users] : result.users);
+      setDirectoryNext(result.nextOffset);
+      setDirectoryTerm(query);
+    } catch {
+      setDirectoryError(true);
+    } finally {
+      setDirectoryBusy(false);
+    }
+  }
+
+  function selectSyndic(account: DirectoryAccount) {
+    setSelectedSyndic(account);
+    const grant = account.email
+      ? accessGrants.find((entry) => entry.email.toLowerCase() === account.email.toLowerCase())
+      : undefined;
+    setGrantEmail(account.email);
+    setGrantName(grant?.fullName || account.fullName);
+    setGrantBuilding(grant?.buildingName ?? "");
+    setGrantPhone(grant?.phone ?? "");
+    setGrantTrialDays(grant?.trialDays ?? TRIAL_DAYS);
+    setGrantMaxBuildings(grant?.maxBuildings ?? 1);
+  }
+
+  async function saveSyndicDetails() {
+    if (!selectedSyndic || !selectedGrant || grantSubmitting) return;
+    setGrantSubmitting(true);
+    try {
+      const response = await fetch("/api/admin/syndics", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: selectedSyndic.id, grantId: selectedGrant.id,
+          fullName: grantName, phone: grantPhone, buildingName: grantBuilding,
+        }),
+      });
+      const result: { grant?: PlatformAccessGrant } = await response.json();
+      if (!response.ok || !result.grant) throw new Error("details_not_saved");
+      setAccessGrants((previous) => previous.map((grant) =>
+        grant.id === result.grant!.id ? result.grant! : grant
+      ));
+      showToast(t.common.saved);
+    } catch {
+      showToast(t.common.syncErrorToast);
+    } finally {
+      setGrantSubmitting(false);
+    }
+  }
+
 
   useEffect(() => {
     if (!hydrated || !cloudConnected || !isFounder) return;
@@ -376,6 +447,7 @@ function AdminDashboardContent() {
           const filtered = prev.filter((g) => g.id !== json.grant!.id);
           return [json.grant!, ...filtered];
         });
+        setSelectedSyndic(null);
         setGrantEmail("");
         setGrantName("");
         setGrantBuilding("");
@@ -518,6 +590,58 @@ function AdminDashboardContent() {
           </div>
         </div>
 
+        {cloudConnected && isFounder && (
+          <section aria-labelledby="syndic-directory" className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
+            <h2 id="syndic-directory" className="text-sm font-semibold">
+              {directoryLabel("Comptes syndics inscrits", "حسابات السنديك المسجّلة")}
+            </h2>
+            <p className="mt-1 text-xs text-zinc-500">
+              {directoryLabel("Sélectionnez un compte pour gérer son accès ou les abonnements de ses immeubles.", "اختر حسابًا لإدارة وصوله أو اشتراكات عماراته.")}
+            </p>
+            <form onSubmit={(event) => { event.preventDefault(); void searchSyndics(directoryQuery); }} className="mt-3 flex flex-wrap gap-2">
+              <input type="search" maxLength={120} aria-label={directoryLabel("Nom ou e-mail", "الاسم أو البريد الإلكتروني")}
+                placeholder={directoryLabel("Nom ou e-mail", "الاسم أو البريد الإلكتروني")}
+                value={directoryQuery} onChange={(event) => setDirectoryQuery(event.target.value)}
+                className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700" />
+              <button type="submit" disabled={directoryBusy} className="rounded-lg bg-zinc-900 px-3 py-2 text-xs font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900">
+                {directoryLabel("Rechercher / afficher", "بحث / عرض")}
+              </button>
+            </form>
+            {directoryBusy && <p role="status" className="mt-2 text-xs">{t.common.loading}</p>}
+            {directoryError && <p role="alert" className="mt-2 text-xs text-red-600">{t.common.syncErrorToast}</p>}
+            {directoryAccounts?.length === 0 && <p className="mt-3 text-xs">{directoryLabel("Aucun compte trouvé.", "لم يتم العثور على أي حساب.")}</p>}
+            <ul className="mt-2 divide-y divide-zinc-100 dark:divide-zinc-800">
+              {directoryAccounts?.map((account) => (
+                <li key={account.id}>
+                  <button type="button" aria-pressed={selectedSyndic?.id === account.id}
+                    onClick={() => selectSyndic(account)}
+                    className="w-full break-words rounded-lg px-2 py-2 text-start text-xs hover:bg-zinc-100 aria-pressed:bg-zinc-100 dark:hover:bg-zinc-800 dark:aria-pressed:bg-zinc-800">
+                    <span className="block font-semibold">{account.fullName || account.email || directoryLabel("Compte sans nom", "حساب بدون اسم")}</span>
+                    <span className="block text-zinc-500">{account.email || directoryLabel("E-mail principal non vérifié", "البريد الرئيسي غير مؤكّد")}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {directoryNext !== null && (
+              <button type="button" disabled={directoryBusy} onClick={() => void searchSyndics(directoryTerm, directoryNext)} className="mt-2 text-xs font-medium underline">
+                {directoryLabel("Afficher plus", "عرض المزيد")}
+              </button>
+            )}
+            {selectedSyndic && (
+              <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-zinc-100 pt-3 text-xs dark:border-zinc-800">
+                <span>{selectedSyndic.fullName || selectedSyndic.email}</span>
+                {selectedSyndic.email && <a className="underline" href="#syndic-access-form">{directoryLabel("Accès et coordonnées", "الوصول وبيانات الاتصال")}</a>}
+                {selectedSyndic.buildingIds.length > 0
+                  ? <a className="underline" href="#syndic-building-subscriptions">{directoryLabel("Abonnements des immeubles", "اشتراكات العمارات")}</a>
+                  : <span>{directoryLabel("Aucun immeuble associé", "لا توجد عمارة مرتبطة")}</span>}
+                <button type="button" className="underline" onClick={() => { setSelectedSyndic(null); setGrantEmail(""); setGrantName(""); setGrantBuilding(""); setGrantPhone(""); setGrantTrialDays(TRIAL_DAYS); setGrantMaxBuildings(1); }}>
+                  {directoryLabel("Effacer la sélection", "إلغاء التحديد")}
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+
         {/* Founder Private Access & 30-Day Trial Control */}
         <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
           <div className="border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
@@ -533,6 +657,7 @@ function AdminDashboardContent() {
           </div>
 
           <form
+            id="syndic-access-form"
             onSubmit={handleGrantAccess}
             className="grid grid-cols-1 gap-3 border-b border-zinc-100 bg-zinc-50/60 p-5 dark:border-zinc-800 dark:bg-zinc-950/50 sm:grid-cols-6"
           >
@@ -544,7 +669,7 @@ function AdminDashboardContent() {
                 type="email"
                 required
                 value={grantEmail}
-                onChange={(e) => setGrantEmail(e.target.value)}
+                onChange={(e) => { setSelectedSyndic(null); setGrantEmail(e.target.value); }}
                 placeholder="syndic@gmail.com"
                 className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
               />
@@ -647,6 +772,13 @@ function AdminDashboardContent() {
                 <Plus className="h-3.5 w-3.5" />
                 <span>{t.admin.grantAccessBtn}</span>
               </button>
+            {selectedGrant && (
+              <button type="button" disabled={grantSubmitting} onClick={() => void saveSyndicDetails()}
+                className="rounded-lg border border-zinc-300 px-3 py-2 text-xs font-medium disabled:opacity-50 dark:border-zinc-700">
+                {directoryLabel("Enregistrer les coordonnées sans modifier l’accès", "حفظ بيانات الاتصال دون تغيير الوصول")}
+              </button>
+            )}
+
             </div>
           </form>
 
@@ -871,12 +1003,15 @@ function AdminDashboardContent() {
 
         <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
           <div className="border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
-            <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+            <h2 id="syndic-building-subscriptions" className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
               {t.admin.allBuildings}
             </h2>
           </div>
           <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
-            {buildings.map((b) => {
+            {selectedSyndic && !buildings.some((building) => selectedSyndic.buildingIds.includes(building.id)) && (
+              <p className="px-5 py-3 text-xs text-zinc-500">{directoryLabel("Aucun immeuble associé à ce compte.", "لا توجد عمارة مرتبطة بهذا الحساب.")}</p>
+            )}
+            {buildings.filter((building) => !selectedSyndic || selectedSyndic.buildingIds.includes(building.id)).map((b) => {
               const unitsCount =
                 globalUnitCounts?.[b.id] ??
                 data.apartments.filter(

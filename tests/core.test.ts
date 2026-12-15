@@ -1,3 +1,4 @@
+import { isVerifiedDirectoryFounder, getVerifiedDirectoryEmail, getDirectoryBuildingIds, readSyndicDirectoryEdit } from "../src/lib/syndic-directory";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -588,5 +589,35 @@ describe("security helpers", () => {
     // Window resets cleanly
     assert.equal(checkRateLimit("pin:ip1", 2, 60_000, start + 61_000).allowed, true);
     resetRateLimitStore();
+  });
+});
+
+describe("founder syndic directory", () => {
+  it("requires a verified founder address and only exposes a verified primary address", () => {
+    const verified = { id: "primary", emailAddress: " Founder@Example.com ", verification: { status: "verified" } };
+    const unverified = { ...verified, verification: { status: "unverified" } };
+    assert.equal(isVerifiedDirectoryFounder([verified], ["founder@example.com"]), true);
+    assert.equal(isVerifiedDirectoryFounder([unverified], ["founder@example.com"]), false);
+    assert.equal(isVerifiedDirectoryFounder([verified], ["someone-else@example.com"]), false);
+    assert.equal(getVerifiedDirectoryEmail("primary", [unverified]), "");
+    assert.equal(getVerifiedDirectoryEmail("different", [verified]), "");
+    assert.equal(getVerifiedDirectoryEmail("primary", [verified]), "founder@example.com");
+  });
+
+  it("matches building ownership by exact Clerk ID and excludes unclaimed buildings", () => {
+    assert.deepEqual(getDirectoryBuildingIds("user_1", [
+      { owner_id: "user_1", id: "building_1" },
+      { owner_id: "user_10", id: "building_2" },
+      { owner_id: null, id: "building_3" },
+    ]), ["building_1"]);
+  });
+
+  it("accepts only bounded contact fields and never forwards login or plan fields", () => {
+    assert.equal(readSyndicDirectoryEdit({ grantId: "g1", fullName: "Name" }), null);
+    const details = readSyndicDirectoryEdit({
+      userId: "user_1", grantId: "g1", fullName: "  Name  ", phone: " ".repeat(4) + "1".repeat(42),
+      buildingName: "", email: "other@example.com", status: "approved", trialDays: 9999,
+    });
+    assert.deepEqual(details, { userId: "user_1", grantId: "g1", fullName: "Name", phone: "1".repeat(40), buildingName: "" });
   });
 });

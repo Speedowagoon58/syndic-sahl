@@ -1,0 +1,25 @@
+type DirectoryEmail = { id: string; emailAddress: string; verification?: { status: string } | null };
+
+export function isVerifiedDirectoryFounder(emails: readonly DirectoryEmail[], founders: readonly string[]) {
+  const allowed = new Set(founders);
+  return emails.some((email) =>
+    email.verification?.status === "verified" && allowed.has(email.emailAddress.trim().toLowerCase()));
+}
+
+export function getVerifiedDirectoryEmail(primaryId: string | null, emails: readonly DirectoryEmail[]) {
+  return emails.find((email) => email.id === primaryId && email.verification?.status === "verified")
+    ?.emailAddress.trim().toLowerCase() ?? "";
+}
+
+export function getDirectoryBuildingIds(userId: string, rows: readonly Record<string, unknown>[]) {
+  return rows.filter((row) => row.owner_id === userId).map((row) => String(row.id));
+}
+
+export function readSyndicDirectoryEdit(value: unknown) {
+  if (!value || typeof value !== "object") return null;
+  const { userId, grantId, fullName, phone, buildingName } = value as Record<string, unknown>;
+  if (typeof userId !== "string" || !userId || typeof grantId !== "string" || !grantId ||
+      typeof fullName !== "string" || typeof phone !== "string" || typeof buildingName !== "string") return null;
+  return { userId, grantId, fullName: fullName.trim().slice(0, 120),
+    phone: phone.trim().slice(0, 40), buildingName: buildingName.trim().slice(0, 120) };
+}
