@@ -647,6 +647,9 @@ function AdminDashboardContent() {
             <p className="mt-1 text-xs text-zinc-500">
               {directoryLabel("Sélectionnez un compte pour gérer son accès ou les abonnements de ses immeubles.", "اختر حسابًا لإدارة وصوله أو اشتراكات عماراته.")}
             </p>
+            <Link href={"/admin/demo?lang=" + locale} className="mt-2 inline-flex text-xs font-semibold underline underline-offset-2">
+              {directoryLabel("Tester avec des profils fictifs", "اختبر باستخدام حسابات تجريبية")}
+            </Link>
             <form onSubmit={(event) => { event.preventDefault(); void searchSyndics(directoryQuery); }} className="mt-3 flex flex-wrap gap-2">
               <input type="search" maxLength={120} aria-label={directoryLabel("Nom ou e-mail", "الاسم أو البريد الإلكتروني")}
                 placeholder={directoryLabel("Nom ou e-mail", "الاسم أو البريد الإلكتروني")}
