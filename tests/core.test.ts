@@ -1,4 +1,4 @@
-import { isVerifiedDirectoryFounder, getVerifiedDirectoryEmail, getDirectoryBuildingIds, readSyndicDirectoryEdit, readSyndicDirectoryLifetime } from "../src/lib/syndic-directory";
+import { isVerifiedDirectoryFounder, getVerifiedDirectoryEmail, getDirectoryBuildingIds, readSyndicDirectoryEdit, readSyndicDirectoryLifetime, readSyndicDirectoryPlanGrant } from "../src/lib/syndic-directory";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -635,4 +635,11 @@ describe("founder directory lifetime grants", () => {
     assert.equal(readSyndicDirectoryLifetime({ ...valid, buildingId: ["building-1", "building-2"] }), null);
     assert.equal(readSyndicDirectoryLifetime({ ...valid, action: "grant_access" }), null);
   });
+});
+
+it("requires the exact account and building and a supported duration for timed grants", () => {
+  const grant = { action: "extend_subscription", userId: "user_syndic1", buildingId: "building-1", months: 6 };
+  assert.deepEqual(readSyndicDirectoryPlanGrant({ ...grant, planExpiresAt: "2099-12-31" }), grant);
+  assert.equal(readSyndicDirectoryPlanGrant({ ...grant, months: 24 }), null);
+  assert.equal(readSyndicDirectoryPlanGrant({ ...grant, userId: "" }), null);
 });

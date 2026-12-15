@@ -187,7 +187,7 @@ function AdminDashboardContent() {
   const [directoryBusy, setDirectoryBusy] = useState(false);
   const [directoryError, setDirectoryError] = useState(false);
   const [selectedSyndic, setSelectedSyndic] = useState<DirectoryAccount | null>(null);
-  const [pendingLifetime, setPendingLifetime] = useState<{ buildingId: string; userId: string | null } | null>(null);
+  const [pendingLifetime, setPendingLifetime] = useState<{ buildingId: string; userId: string | null; months?: 6 | 12 } | null>(null);
   const [lifetimeBusy, setLifetimeBusy] = useState(false);
   const directoryLabel = (fr: string, ar: string) => locale === "fr" ? fr : ar;
   const selectedGrant = selectedSyndic?.email
@@ -384,7 +384,7 @@ function AdminDashboardContent() {
 
   async function applyLifetime() {
     if (!pendingLifetime || lifetimeBusy || !cloudConnected || !isFounder) return;
-    const { buildingId, userId } = pendingLifetime;
+    const { buildingId, userId, months } = pendingLifetime;
     if (userId !== (selectedSyndic?.id ?? null) ||
         (selectedSyndic && !selectedSyndic.buildingIds.includes(buildingId))) {
       setPendingLifetime(null);
@@ -399,11 +399,20 @@ function AdminDashboardContent() {
     try {
       const response = await fetch("/api/admin/syndics", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "grant_lifetime", userId, buildingId }),
+        body: JSON.stringify(months
+          ? { action: "extend_subscription", userId, buildingId, months }
+          : { action: "grant_lifetime", userId, buildingId }),
       });
       const result = await response.json();
+      if (response.status === 409) {
+        setPendingLifetime(null);
+        showToast(directoryLabel("Cet immeuble bénéficie déjà du VIP à vie.", "هذا المبنى لديه بالفعل اشتراك مدى الحياة."));
+        return;
+      }
       if (!response.ok || !result.ok || result.buildingId !== buildingId ||
-          result.planStatus !== "active" || !isLifetimeExpiry(result.planExpiresAt)) {
+          result.planStatus !== "active" || typeof result.planExpiresAt !== "string" ||
+          !Number.isFinite(Date.parse(result.planExpiresAt)) ||
+          (!months && !isLifetimeExpiry(result.planExpiresAt))) {
         throw new Error("lifetime_not_saved");
       }
       setGlobalBuildings((previous) => (previous ?? buildings).map((building) =>
@@ -1125,7 +1134,9 @@ function AdminDashboardContent() {
                     <button
                       type="button"
                       disabled={b.planStatus === "active" && isLifetimeExpiry(b.planExpiresAt)}
-                      onClick={() => handleActivateBuilding(b.id, 12)}
+                      onClick={() => selectedSyndic
+                        ? setPendingLifetime({ buildingId: b.id, userId: selectedSyndic.id, months: 12 })
+                        : handleActivateBuilding(b.id, 12)}
                       className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
                     >
                       {t.admin.activateYear}
@@ -1133,7 +1144,9 @@ function AdminDashboardContent() {
                     <button
                       type="button"
                       disabled={b.planStatus === "active" && isLifetimeExpiry(b.planExpiresAt)}
-                      onClick={() => handleActivateBuilding(b.id, 6)}
+                      onClick={() => selectedSyndic
+                        ? setPendingLifetime({ buildingId: b.id, userId: selectedSyndic.id, months: 6 })
+                        : handleActivateBuilding(b.id, 6)}
                       className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                     >
                       {t.admin.activateSixMonths}
@@ -1148,13 +1161,17 @@ function AdminDashboardContent() {
                   </div>
                   {pendingLifetime?.buildingId === b.id && (
                     <div className="w-full space-y-2 rounded-lg border border-emerald-200 p-3 text-xs dark:border-emerald-900" role="group"
-                      aria-label={directoryLabel("Confirmer le VIP à vie", "تأكيد اشتراك مدى الحياة")}>
-                      <p>{directoryLabel("Accorder un accès gratuit à vie, sans paiement, à cet immeuble ?", "منح هذا المبنى اشتراكًا مجانيًا مدى الحياة بدون دفع؟")}</p>
+                      aria-label={directoryLabel("Confirmer l’abonnement", "تأكيد الاشتراك")}>
+                      <p>{pendingLifetime.months
+                        ? directoryLabel(`Confirmer la prolongation de ${pendingLifetime.months} mois ?`, `تأكيد تمديد الاشتراك لمدة ${pendingLifetime.months} أشهر؟`)
+                        : directoryLabel("Accorder un accès gratuit à vie, sans paiement, à cet immeuble ?", "منح هذا المبنى اشتراكًا مجانيًا مدى الحياة بدون دفع؟")}</p>
                       <strong>{b.name}</strong>
                       <div className="flex flex-wrap gap-2">
                         <button type="button" disabled={lifetimeBusy} onClick={() => void applyLifetime()}
                           className="rounded-lg bg-emerald-700 px-2.5 py-1.5 font-semibold text-white disabled:opacity-40">
-                          {directoryLabel("Confirmer le VIP à vie", "تأكيد اشتراك مدى الحياة")}
+                          {pendingLifetime.months
+                            ? directoryLabel("Confirmer la prolongation", "تأكيد التمديد")
+                            : directoryLabel("Confirmer le VIP à vie", "تأكيد اشتراك مدى الحياة")}
                         </button>
                         <button type="button" disabled={lifetimeBusy} onClick={() => setPendingLifetime(null)}
                           className="rounded-lg border border-zinc-300 px-2.5 py-1.5 dark:border-zinc-700">

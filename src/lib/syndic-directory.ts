@@ -32,3 +32,15 @@ export function readSyndicDirectoryLifetime(value: unknown) {
       typeof buildingId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(buildingId)) return null;
   return { userId, buildingId };
 }
+
+export function readSyndicDirectoryPlanGrant(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const { action, userId, buildingId, months } = value as Record<string, unknown>;
+  const pair = readSyndicDirectoryLifetime({ action: "grant_lifetime", userId, buildingId });
+  if (!pair) return null;
+  if (action === "grant_lifetime") return { ...pair, action } as const;
+  if (action === "extend_subscription" && (months === 6 || months === 12)) {
+    return { ...pair, action, months } as const;
+  }
+  return null;
+}
