@@ -58,6 +58,7 @@ export async function ensureNeonSchema(): Promise<void> {
 
       // Wave 2: Legacy column upgrades + tables referencing syndic_buildings (or standalone)
       await Promise.all([
+        sql`alter table syndic_buildings add column if not exists complex_name text not null default ''`,
         sql`alter table syndic_buildings add column if not exists owner_id text`,
         sql`alter table syndic_buildings add column if not exists access_mode text not null default 'invite_only'`,
         sql`

@@ -13,6 +13,7 @@ create table if not exists public.buildings (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade,
   name text not null,
+  complex_name text not null default '',
   city text not null default '',
   default_monthly_fee numeric(12, 2) not null default 200 check (default_monthly_fee >= 0),
   opening_balance numeric(12, 2) not null default 0,

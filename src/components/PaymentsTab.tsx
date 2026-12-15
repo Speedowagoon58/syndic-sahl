@@ -185,17 +185,21 @@ export function PaymentsTab() {
     );
   }, [modalInfo, clearAllArrears, selectedMonthsCount]);
 
-  const handleConfirmPayment = (e: React.FormEvent) => {
+  const [submitting, setSubmitting] = useState(false);
+  const handleConfirmPayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!modalInfo) return;
+    if (!modalInfo || submitting) return;
+    setSubmitting(true);
     if (monthsToSettle.length === 1) {
-      recordPayment({
+      const saved = await recordPayment({
         apartmentId: modalInfo.apt.id,
         monthKey: monthsToSettle[0],
         amount: payAmount,
         method: payMethod,
         note: payNote,
       });
+      setSubmitting(false);
+      if (!saved) return;
     } else {
       const trimmedNote = payNote.trim();
       const firstLabel = formatMonthLabel(monthsToSettle[0], locale);
@@ -212,19 +216,21 @@ export function PaymentsTab() {
           : monthsToSettle.length === 6
           ? locale === "ar"
             ? "نصف سنوي"
-            : locale === "en" ? "Every six months" : "Semestriel"
+            : "Semestriel"
           : `${monthsToSettle.length} ${t.payments.monthsLabel}`;
       const effectiveNote =
         trimmedNote ||
         `${periodLabel} (${monthsToSettle.length} ${t.payments.monthsLabel} : ${firstLabel} → ${lastLabel} — ${batchTotal})`;
 
-      recordPaymentsBatch({
+      const saved = await recordPaymentsBatch({
         apartmentId: modalInfo.apt.id,
         monthKeys: monthsToSettle,
         amountPerMonth: payAmount,
         method: payMethod,
         note: effectiveNote,
       });
+      setSubmitting(false);
+      if (!saved.length) return;
     }
     setModalInfo(null);
   };
@@ -957,7 +963,7 @@ export function PaymentsTab() {
                   {t.payments.cancel}
                 </button>
                 <button
-                  type="submit"
+                  type="submit" disabled={submitting}
                   className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
                 >
                   {t.payments.confirmPayment}

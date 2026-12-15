@@ -70,6 +70,9 @@ export function PracticeDirectory({ initialLanguage }: { initialLanguage: Langua
             </div>
           </div>
           <h1 className="text-3xl font-semibold">{t.title}</h1>
+          <a className="inline-block rounded-lg bg-zinc-900 px-4 py-3 text-sm font-semibold text-white" href={`/al-amal.html?lang=${language}`}>
+            {language === "ar" ? "تدريب مجمع الأمل · ٥ عمارات" : language === "fr" ? "Simuler la gestion de la résidence Al Amal · 5 immeubles" : "Practice managing Al Amal · 5 buildings"}
+          </a>
           <aside className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
             <p>{t.notice}</p>
             <button className={button + " mt-2"} type="button" onClick={() => {

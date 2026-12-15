@@ -37,6 +37,8 @@ export type AppTab =
 export interface Building {
   id: string;
   name: string;
+  complexName?: string;
+  ownedByMe?: boolean;
   city: string;
   defaultMonthlyFee: number;
   openingBalance: number;

@@ -1,3 +1,5 @@
+import { insertReceipts, validReceipt } from "@/lib/receipt-write";
+import { postComplex } from "@/lib/post-complex";
 import { NextResponse } from "next/server";
 import type { NeonQueryFunction } from "@neondatabase/serverless";
 import {
@@ -43,6 +45,8 @@ const ALLOWED_ACTIONS = new Set([
   "record_payments_batch",
   "delete_building",
   "cancel_payment",
+  "assign_complex",
+  "post_complex",
   "add_expense",
   "delete_expense",
   "submit_subscription_request",
@@ -346,7 +350,12 @@ export async function GET() {
             : Promise.resolve([]),
         ]);
 
-      const buildings = bRows.map((b) => mapBuilding(b as Record<string, unknown>));
+      const owned = new Set(ownedRows.map(row => String(row.id)));
+      const buildings = bRows.map((b) => ({
+        ...mapBuilding(b as Record<string, unknown>),
+        ownedByMe: owned.has(String(b.id)),
+        complexName: owned.has(String(b.id)) ? String(b.complex_name ?? "") : undefined,
+      }));
 
       const apartments: Apartment[] = aRows.map((a) => ({
         id: String(a.id),
@@ -467,7 +476,7 @@ export async function GET() {
         sql`select * from syndic_audit_logs order by created_at desc limit 200`,
       ]);
 
-    const buildings = bRows.map((b) => mapBuilding(b as Record<string, unknown>));
+    const buildings = bRows.map((b) => ({ ...mapBuilding(b as Record<string, unknown>), complexName: String(b.complex_name ?? "") }));
     const apartments: Apartment[] = aRows.map((a) => ({
       id: String(a.id),
       buildingId: String(a.building_id),
@@ -612,8 +621,30 @@ export async function POST(request: Request) {
   try {
     await ensureNeonSchema();
 
+    if (action === "assign_complex") {
+      if (!identity) return forbidden();
+      const { buildingId, complexName } = payload;
+      if (typeof buildingId !== "string" || typeof complexName !== "string" || complexName.length > 100)
+        return badRequest("invalid_complex", "Invalid building or complex");
+      if (!(await checkRole(buildingId, ["syndic"]))) return forbidden();
+      if (!(await checkWritable(buildingId))) return subscriptionExpiredResponse();
+      const changed = await sql`
+        update syndic_buildings set complex_name=${complexName.trim()}
+        where id=${buildingId} and owner_id=${identity.userId} returning id
+      `;
+      if (!changed.length) return forbidden();
+      await writeAuditLog(sql, { buildingId, identity, role: "syndic", action: "update_building", summary: complexName.trim() });
+      return NextResponse.json({ok:true, count:1});
+    }
+    if (action === "post_complex") {
+      if (!identity) return forbidden();
+      return await postComplex(sql, identity, checkWritable, payload);
+    }
     if (action === "create_building") {
       const b = payload.building as Building | undefined;
+      if (b?.complexName !== undefined && (typeof b.complexName !== "string" || b.complexName.length > 100)) {
+        return badRequest("invalid_complex", "Invalid complex name");
+      }
       if (!b || !b.id?.trim() || !b.name?.trim() || !b.shareSlug?.trim()) {
         return badRequest("invalid_building", "Building id, name and slug are required");
       }
@@ -672,11 +703,11 @@ export async function POST(request: Request) {
 
       await sql`
         insert into syndic_buildings (
-          id, owner_id, name, city, default_monthly_fee, opening_balance, start_month,
+          id, owner_id, name, complex_name, city, default_monthly_fee, opening_balance, start_month,
           rib, share_slug, share_pin, show_names_publicly, plan_status,
           trial_ends_at, plan_expires_at, created_at
         ) values (
-          ${b.id}, ${userId}, ${b.name}, ${b.city}, ${b.defaultMonthlyFee}, ${b.openingBalance}, ${b.startMonth},
+          ${b.id}, ${userId}, ${b.name}, ${b.complexName?.trim() ?? ""}, ${b.city}, ${b.defaultMonthlyFee}, ${b.openingBalance}, ${b.startMonth},
           ${b.rib}, ${finalSlug}, ${b.sharePin}, ${b.showNamesPublicly}, ${serverPlanStatus},
           ${serverTrialEndsAt}, ${serverPlanExpiresAt}, ${b.createdAt}
         ) on conflict (id) do nothing
@@ -734,6 +765,9 @@ export async function POST(request: Request) {
       });
     } else if (action === "update_building") {
       const b = payload.building as Building | undefined;
+      if (b?.complexName !== undefined && (typeof b.complexName !== "string" || b.complexName.length > 100)) {
+        return badRequest("invalid_complex", "Invalid complex name");
+      }
       if (
         !b ||
         !b.id?.trim() ||
@@ -753,6 +787,8 @@ export async function POST(request: Request) {
       await sql`
         update syndic_buildings set
           name = ${b.name},
+          complex_name = case when owner_id = ${identity?.userId ?? null} or owner_id is null and ${!identity}
+            then coalesce(${b.complexName?.trim() ?? null}, complex_name) else complex_name end,
           city = ${b.city},
           default_monthly_fee = ${b.defaultMonthlyFee},
           opening_balance = ${b.openingBalance},
@@ -884,119 +920,40 @@ export async function POST(request: Request) {
         action: "update_apartment",
         summary: `${a.unitLabel} (${a.monthlyFee} MAD)`,
       });
-    } else if (action === "record_payment") {
-      const p = payload.payment as Payment | undefined;
-      if (
-        !p ||
-        !p.id?.trim() ||
-        !p.buildingId?.trim() ||
-        !p.apartmentId?.trim() ||
-        !p.monthKey?.trim() ||
-        !isPositiveFinite(p.amount)
-      ) {
-        return badRequest("invalid_payment", "Valid payment id, buildingId, apartmentId, monthKey and positive amount are required");
+    } else if (action === "record_payment" || action === "record_payments_batch") {
+      const batch = action === "record_payments_batch";
+      const list = (batch ? payload.payments : [payload.payment]) as Payment[];
+      if (!Array.isArray(list) || !list.length || !list.every(validReceipt) ||
+          new Set(list.map(p => p.id)).size !== list.length ||
+          list.some(p => p.buildingId !== list[0].buildingId)) {
+        return badRequest("invalid_payment", "Valid payments for one building are required");
       }
-      const callerRole = await checkRole(p.buildingId, ["syndic", "assistant"]);
-      if (!callerRole) {
-        return forbidden();
-      }
-      if (!(await checkWritable(p.buildingId))) {
-        return subscriptionExpiredResponse();
-      }
-      const aptCheck = await sql`
-        select 1 from syndic_apartments
-        where id = ${p.apartmentId} and building_id = ${p.buildingId}
-        limit 1
-      `;
-      if (!aptCheck[0]) {
-        return badRequest("invalid_apartment", "Apartment does not belong to target building");
-      }
-      await sql`
-        insert into syndic_payments (
-          id, building_id, apartment_id, month_key, amount, method, receipt_number, note, paid_at
-        ) values (
-          ${p.id}, ${p.buildingId}, ${p.apartmentId}, ${p.monthKey}, ${p.amount},
-          ${p.method}, ${p.receiptNumber}, ${p.note}, ${p.paidAt}
-        )
-        on conflict (apartment_id, month_key) do update set
-          id = excluded.id,
-          amount = excluded.amount,
-          method = excluded.method,
-          receipt_number = excluded.receipt_number,
-          note = excluded.note,
-          paid_at = excluded.paid_at
-      `;
-      await writeAuditLog(sql, {
-        buildingId: p.buildingId,
-        identity,
-        role: callerRole,
-        action: "record_payment",
-        summary: `${p.receiptNumber} • ${p.monthKey} (${p.amount} MAD)`,
-      });
-    } else if (action === "record_payments_batch") {
-      const list = Array.isArray(payload.payments)
-        ? (payload.payments as Payment[])
-        : [];
-      if (list.length === 0) {
-        return badRequest("invalid_payments", "Non-empty payments array is required");
-      }
-      const targetBuildingId = String(list[0]?.buildingId ?? "").trim();
-      if (!targetBuildingId) {
-        return badRequest("invalid_payment", "buildingId is required");
-      }
-      const callerRole = await checkRole(targetBuildingId, ["syndic", "assistant"]);
-      if (!callerRole) {
-        return forbidden();
-      }
-      if (!(await checkWritable(targetBuildingId))) {
-        return subscriptionExpiredResponse();
-      }
-      for (const p of list) {
-        if (
-          !p ||
-          !p.id?.trim() ||
-          p.buildingId !== targetBuildingId ||
-          !p.apartmentId?.trim() ||
-          !p.monthKey?.trim() ||
-          !isPositiveFinite(p.amount)
-        ) {
-          return badRequest("invalid_payment", "Each payment must include valid IDs and positive amount");
-        }
-      }
+      const buildingId = list[0].buildingId;
+      const callerRole = await checkRole(buildingId, ["syndic", "assistant"]);
+      if (!callerRole) return forbidden();
+      if (!(await checkWritable(buildingId))) return subscriptionExpiredResponse();
       const batchAptIds = Array.from(new Set(list.map((p) => p.apartmentId)));
       const aptCountRows = await sql`
         select count(*)::int as cnt
         from syndic_apartments
-        where building_id = ${targetBuildingId} and id = any(${batchAptIds})
+        where building_id = ${buildingId} and id = any(${batchAptIds})
       `;
       if (Number(aptCountRows[0]?.cnt ?? 0) !== batchAptIds.length) {
         return badRequest("invalid_apartment", "One or more apartments do not belong to target building");
       }
-      for (const p of list) {
-        await sql`
-          insert into syndic_payments (
-            id, building_id, apartment_id, month_key, amount, method, receipt_number, note, paid_at
-          ) values (
-            ${p.id}, ${p.buildingId}, ${p.apartmentId}, ${p.monthKey}, ${p.amount},
-            ${p.method}, ${p.receiptNumber}, ${p.note}, ${p.paidAt}
-          )
-          on conflict (apartment_id, month_key) do update set
-            id = excluded.id,
-            amount = excluded.amount,
-            method = excluded.method,
-            receipt_number = excluded.receipt_number,
-            note = excluded.note,
-            paid_at = excluded.paid_at
-        `;
+      const outcome = await insertReceipts(sql, list);
+      if (outcome === "conflict") {
+        return NextResponse.json({ ok: false, error: "payment_conflict",
+          message: "Un reçu existe déjà. Aucun paiement ajouté." }, { status: 409 });
       }
-      const totalBatch = list.reduce((sum, p) => sum + Number(p.amount), 0);
-      await writeAuditLog(sql, {
-        buildingId: targetBuildingId,
-        identity,
-        role: callerRole,
-        action: "record_payments_batch",
-        summary: `${list.length} mois (${totalBatch} MAD)`,
-      });
+      if (outcome === "inserted") {
+        const total = list.reduce((sum, p) => sum + Math.round(p.amount * 100), 0) / 100;
+        await writeAuditLog(sql, {
+          buildingId, identity, role: callerRole, action,
+          summary: batch ? `${list.length} mois (${total} MAD)` :
+            `${list[0].receiptNumber} • ${list[0].monthKey} (${total} MAD)`,
+        });
+      }
     } else if (action === "cancel_payment") {
       const paymentId = String(payload.paymentId ?? "").trim();
       if (!paymentId) {
@@ -1027,7 +984,7 @@ export async function POST(request: Request) {
       const e = payload.expense as Expense | undefined;
       if (
         !e ||
-        !e.id?.trim() ||
+        !e.id?.trim() || e.id.startsWith("cx-") ||
         !e.buildingId?.trim() ||
         !e.description?.trim() ||
         !isPositiveFinite(e.amount) ||
@@ -1059,6 +1016,7 @@ export async function POST(request: Request) {
       });
     } else if (action === "delete_expense") {
       const expenseId = String(payload.expenseId ?? "").trim();
+      if (expenseId.startsWith("cx-")) return forbidden();
       if (!expenseId) {
         return badRequest("invalid_expense_id", "expenseId is required");
       }

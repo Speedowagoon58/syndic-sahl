@@ -11,6 +11,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { ReverseShared } from "./ComplexActions";
 import { useApp } from "@/context/AppContext";
 import {
   computeAllTimeCategoryTotals,
@@ -305,7 +306,7 @@ export function ExpensesTab() {
                       -{formatMAD(exp.amount, locale)}
                     </td>
                     <td className="py-3 ps-3 pe-4 text-end whitespace-nowrap">
-                      <button
+                      {exp.id.startsWith("cx-") ? <ReverseShared id={exp.id} /> : <button
                         type="button"
                         onClick={() => {
                           if (window.confirm(t.expenses.confirmDelete)) {
@@ -317,7 +318,7 @@ export function ExpensesTab() {
                         className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-red-600 dark:hover:bg-zinc-800 dark:hover:text-red-400"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      </button>}
                     </td>
                   </tr>
                 ))}

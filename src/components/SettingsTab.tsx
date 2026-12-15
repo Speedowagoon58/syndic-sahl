@@ -21,6 +21,7 @@ import {
   Upload,
   UserPlus,
 } from "lucide-react";
+import { ComplexField } from "./Complex";
 import { useApp } from "@/context/AppContext";
 import {
   computeBuildingSummary,
@@ -123,6 +124,7 @@ export function SettingsTab() {
   } = useApp();
 
   const [name, setName] = useState(activeBuilding.name);
+  const [complexName, setComplexName] = useState(activeBuilding.complexName ?? "");
   const [city, setCity] = useState(activeBuilding.city);
   const [defaultFee, setDefaultFee] = useState(activeBuilding.defaultMonthlyFee);
   const [openingBalance, setOpeningBalance] = useState(
@@ -137,6 +139,7 @@ export function SettingsTab() {
   if (lastBuildingId !== activeBuilding.id) {
     setLastBuildingId(activeBuilding.id);
     setName(activeBuilding.name);
+    setComplexName(activeBuilding.complexName ?? "");
     setCity(activeBuilding.city);
     setDefaultFee(activeBuilding.defaultMonthlyFee);
     setOpeningBalance(activeBuilding.openingBalance);
@@ -197,6 +200,7 @@ export function SettingsTab() {
     e.preventDefault();
     updateBuildingSettings(activeBuilding.id, {
       name: name.trim() || activeBuilding.name,
+      complexName: complexName.trim(),
       city: city.trim(),
       defaultMonthlyFee: Number(defaultFee) || 200,
       openingBalance: Number(openingBalance) || 0,
@@ -400,6 +404,7 @@ export function SettingsTab() {
               className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
             />
           </div>
+          {activeBuilding.ownedByMe !== false && <ComplexField value={complexName} change={setComplexName} />}
           <div>
             <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
               {t.settings.city}

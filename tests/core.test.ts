@@ -670,3 +670,44 @@ describe("web language preference", () => {
     }
   });
 });
+
+import { complexRows } from "../src/lib/complex";
+
+it("groups only matching owned buildings and keeps monthly collections separate from cash", () => {
+  const a = { ...sampleBuilding, complexName: "Atlas", ownedByMe: true };
+  const b = { ...a, id: "block-b", complexName: " atlas ", openingBalance: 75 };
+  const data = {
+    buildings: [a, b, { ...a, id: "other", complexName: "Palm" },
+      { ...a, id: "guest", ownedByMe: false }],
+    apartments: sampleApartments, payments: samplePayments, expenses: sampleExpenses,
+  };
+  const rows = complexRows(data, a, "2026-03");
+  assert.deepEqual(rows.map(r => r.id), [a.id, b.id]);
+  assert.deepEqual(rows[0].values.slice(0, 3), [2, 550, 0]);
+  assert.equal(rows[0].values[4], 1100);
+  assert.deepEqual(rows[1].values, [0, 0, 0, 0, 75, 0]);
+  assert.deepEqual(complexRows(data, sampleBuilding, "2026-03"), []);
+  assert.deepEqual(complexRows(data, data.buildings[3], "2026-03"), []);
+});
+
+import { allocate, cents } from "../src/lib/allocation";
+
+describe("complex expense allocation in centimes", () => {
+  it("keeps the same remainder allocation after reordering buildings", () => {
+    const parts = ["e","d","c","b","a"].map(id => ({id, weight:24}));
+    const result = allocate(cents("100,01"), "units", parts)!;
+    assert.deepEqual(result.map(r => r.amount), [2000,2000,2000,2000,2001]);
+    assert.deepEqual(allocate(10001, "units", [...parts].reverse()), result.reverse());
+    assert.deepEqual(allocate(10001, "equal", parts.map(p=>({...p,weight:1})))?.map(p=>p.amount), [2000,2000,2000,2000,2001]);
+  });
+  it("handles percentages and ownership shares with exact totals", () => {
+    const weights = [{id:"a",weight:1250},{id:"b",weight:8750}];
+    assert.deepEqual(allocate(800,"percent",weights)?.map(p=>p.amount),[100,700]);
+    assert.deepEqual(allocate(800,"shares",weights)?.map(p=>p.amount),[100,700]);
+    assert.equal(allocate(800,"percent",weights.slice(1)),null);
+    assert.equal(allocate(800,"shares",[weights[0],weights[0]]),null);
+    assert.equal(allocate(1,"shares",weights),null);
+    assert.equal(allocate(500,"units",[{id:"a",weight:0}]),null);
+    for (const value of ["1.001","-1","1e3","NaN",""]) assert.equal(cents(value),0);
+  });
+});

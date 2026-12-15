@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>SyndicSahl · Résidence Al Amal</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6f4;color:#18181b;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1140px;margin:auto;padding:24px 4%}header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}b.logo{font-size:19px;letter-spacing:-.6px}b.logo:before{content:"S";border-radius:9px;background:#18181b;color:white;padding:5px 10px;margin-inline-end:8px}
+h1{font-size:clamp(26px,4vw,40px);letter-spacing:-.03em;margin:18px 0 2px}h2{font-size:18px;margin:0 0 12px}p{margin:4px 0 16px;color:#52525b}button,select,input{font:inherit;color:inherit;background:white;border:1px solid #d4d4d8;border-radius:9px;padding:8px 12px;max-width:100%}button,select{cursor:pointer}button:hover{border-color:#059669}button[aria-pressed=true],.primary{background:#18181b;color:white}button:disabled{opacity:.4}
+section,article{background:white;border:1px solid #e4e4e7;border-radius:16px;padding:18px;margin:14px 0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}article{margin-bottom:0;color:#52525b}strong{display:block;font-size:clamp(18px,2.5vw,27px);color:#18181b}article:nth-child(2) strong,.green{color:#047857}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{padding:10px;text-align:end;border-bottom:1px solid #eee}th{font-size:13px;color:#52525b}td:first-child,th:first-child{text-align:start}progress{width:85px;accent-color:#059669}small{font-weight:600;color:#047857}label{display:grid;gap:4px}output{display:block;margin:12px 0}input[type=checkbox]{accent-color:#047857}dialog{border:0;border-radius:18px;max-width:94vw}dialog::backdrop{background:#1118}
+@media(max-width:740px){.stats{grid-template-columns:1fr 1fr}section,article{padding:12px}main{padding:16px 3%}body{font-size:14px}}
+@media screen and (max-width:740px){
+.scroll table,.scroll tbody,.scroll tr{display:block}
+.scroll thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.scroll tr{margin-top:12px;border-top:1px solid #ddd;padding-top:6px}
+.scroll td{display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:normal;text-align:end;overflow-wrap:anywhere;border:0;padding:4px}
+.scroll td:first-child{font-weight:700;font-size:16px}
+.scroll td[data-label]:before{content:attr(data-label);font-size:12px;color:#52525b;font-weight:400;flex-shrink:0}
+.scroll td:last-child:has(button){justify-content:flex-end}
+.stats{row-gap:0}strong{font-size:17px}
+}
+@media print{
+@page{size:A4 landscape;margin:12mm}
+tr{break-inside:avoid}td,th{white-space:normal}
+#list button{display:inline;border:0;padding:0;font-size:10px}
+#list button span{display:none}button,select,input,form,nav,.tools{display:none}section{break-inside:avoid}.scroll{overflow:visible}main{padding:0}body{font-size:11px}}
+</style>
+<main id="app"></main><dialog id="pay"></dialog>
+<script>
+"use strict";
+const translations={
+en:"Practice · Fictional records only. Reload to reset.|All buildings|Building|Units|Expected|Collected|Expenses|Outstanding through month|Residents|Shared bill|Reset|Print / PDF|Security|Gardening|Maintenance|Lift repair|Plumbing|Amount|Equal shares|By unit count|Record bill|Search residents|Unpaid only|Record payment|Remaining|Cancel|Month|Paid|Individual|Shared|Select buildings and enter an amount.|Reset all practice changes?|Opening cash|Closing cash|Collection rate|Monthly ledger|Partial|Unpaid|Paid in full|Monthly fee|Allocation",
+fr:"Entraînement · Données fictives. Rechargez pour réinitialiser.|Tous les immeubles|Immeuble|Lots|Prévu|Encaissé|Dépenses|Impayés cumulés|Résidents|Dépense commune|Réinitialiser|Imprimer / PDF|Gardiennage|Jardinage|Entretien|Réparation ascenseur|Plomberie|Montant|Parts égales|Par lot|Enregistrer la dépense|Chercher un résident|Impayés uniquement|Enregistrer le paiement|Reste|Annuler|Mois|Versé|Individuelle|Commune|Choisissez les immeubles et saisissez le montant.|Réinitialiser les données fictives ?|Solde initial|Solde final|Taux de collecte|Journal mensuel|Partiel|Impayé|Réglé|Cotisation|Répartition",
+ar:"تدريب · بيانات وهمية فقط. أعد تحميل الصفحة للبدء من جديد.|كل العمارات|العمارة|الوحدات|المتوقع|المحصّل|المصاريف|المتأخرات التراكمية|السكان|مصروف مشترك|إعادة ضبط|طباعة / PDF|الحراسة|البستنة|الصيانة|إصلاح المصعد|السباكة|المبلغ|بالتساوي|حسب الوحدات|تسجيل المصروف|البحث عن ساكن|غير المسدد فقط|تسجيل الأداء|المتبقي|إلغاء|الشهر|المدفوع|خاص|مشترك|اختر العمارات وأدخل المبلغ.|إعادة ضبط بيانات التدريب؟|الرصيد الأولي|الرصيد النهائي|نسبة التحصيل|السجل الشهري|جزئي|غير مسدد|مسدد|الواجب الشهري|التوزيع"};
+const app=document.querySelector("#app"),pay=document.querySelector("#pay");
+const blocks=[..."ABCDE"],sizes=[16,20,24,28,32],months=[7,8,9,10,11,12].map(m=>"2026-"+String(m).padStart(2,"0"));
+const first="Salma Yassine Amal Idriss Hana Mehdi Lina Omar Sofia Karim Nadia Samir".split(" "),last="Amrani Bennani Tahiri Alaoui Idrissi Fassi Mansouri Tazi Cherkaoui Berrada".split(" ");
+let lang=new URLSearchParams(location.search).get("lang");
+if(!Object.hasOwn(translations,lang))lang="en";
+let t,month=5,block=-1,people,bills,unpaid=true,tab=0;
+const sum=a=>a.reduce((x,y)=>x+y,0);
+function split(amount,ids,weighted){
+ const weights=ids.map(i=>weighted?sizes[i]:1),total=sum(weights);
+ if(!ids.length||!Number.isSafeInteger(amount)||amount<1||amount>9999999999)return [];
+ const rows=ids.map((id,i)=>({id,value:Math.floor(amount*weights[i]/total),rest:amount*weights[i]%total}));
+ const extra=amount-sum(rows.map(r=>r.value));
+ [...rows].sort((a,b)=>b.rest-a.rest||a.id-b.id).slice(0,extra).forEach(r=>r.value++);
+ return rows.every(r=>r.value>0)?rows:[];
+}
+function reset(){
+ people=[];bills=[];
+ sizes.forEach((n,b)=>{for(let i=1;i<=n;i++){
+ const id=people.length,fee=[20000,22500,25000,27500,30000][b];
+ people.push({id,b,unit:blocks[b]+"-"+String(i).padStart(2,"0"),name:first[id%12]+" "+last[Math.floor(id/12)],fee,
+ paid:months.map((_,m)=>{const k=(id*7+m*11)%29;return k<2+m?0:k<4+m?Math.floor(fee/2):fee})});
+ }});
+ months.forEach((_,m)=>{
+ for(const [kind,amount] of [[12,900000],[13,150000],[14,85000]])bills.push({m,kind,rows:split(amount,[0,1,2,3,4],kind!==12)});
+ bills.push({m,kind:15+m%2,rows:split(64000+13000*m,[m%5],false)});
+ });
+}
+const included=b=>block===-1||block===b;
+function stats(b,m){
+ const selected=people.filter(p=>b===-1||p.b===b);
+ const expected=sum(selected.map(p=>p.fee)),collected=sum(selected.map(p=>p.paid[m]));
+ const expenses=sum(bills.filter(x=>x.m===m).flatMap(x=>x.rows.filter(r=>b===-1||r.id===b).map(r=>r.value)));
+ const prev=m?stats(b,m-1):{closing:selected.length*10000,due:0};
+ return {expected,collected,expenses,due:prev.due+expected-collected,opening:prev.closing,closing:prev.closing+collected-expenses};
+}
+const money=v=>new Intl.NumberFormat(lang,{maximumFractionDigits:2}).format(v/100);
+const amount=v=>/^\d{1,8}([.,]\d\d?)?$/.test(v)?Math.round(Number(v.replace(",","."))*100):0;
+const table=(heads,rows)=>'<div class="scroll"><table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+rows.map(cells=>'<tr>'+cells.map((v,i)=>'<td data-label="'+heads[i]+'">'+v+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+const row=a=>a;
+function render(){
+ t=translations[lang].split("|");document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+ const s=stats(block,month);
+ app.innerHTML=`<header><b class="logo">SyndicSahl</b><nav>${["en","fr","ar"].map((l,i)=>`<button aria-pressed="${lang===l}" onclick="lang='${l}';render()">${["English","Français","العربية"][i]}</button>`).join("")}</nav></header>
+ <h1>Résidence Al Amal</h1><p>${t[0]}</p>
+ <nav><select aria-label="${t[26]}" onchange="month=+this.value;render()">${months.map((m,i)=>`<option value="${i}" ${month===i?"selected":""}>${m}</option>`).join("")}</select>
+ ${[-1,0,1,2,3,4].map(i=>`<button aria-pressed="${block===i}" onclick="block=${i};render()">${blocks[i]||t[1]}</button>`).join("")}
+ <button onclick="print()">${t[11]}</button><button onclick="if(confirm(t[31])){reset();render()}">${t[10]}</button></nav>
+ <div class="stats">${[s.expected,s.collected,s.expenses,s.due].map((v,i)=>`<article>${t[i+4]}<strong>${money(v)} <small>MAD</small></strong></article>`).join("")}</div>
+ <section><h2>${months[month]} · ${block<0?t[1]:t[2]+" "+blocks[block]} · MAD</h2>
+ ${table([2,3,34,4,5,6,7].map(i=>t[i]),blocks.flatMap((name,i)=>{if(!included(i))return [];const a=stats(i,month),rate=Math.round(a.collected/a.expected*100);return [row([name,sizes[i],`<span><progress value="${rate}" max="100"></progress> ${rate}%</span>`,...[a.expected,a.collected,a.expenses,a.due].map(money)])]}))}
+ <div class="row" style="margin-top:14px">${t[32]} · ${money(s.opening)} <b class="green">${t[33]} · ${money(s.closing)} MAD</b></div></section>
+ <nav>${[8,35,9].map((k,i)=>`<button aria-pressed="${tab===i}" onclick="tab=${i};render()">${t[k]}</button>`).join("")}</nav><section id="panel"></section>`;
+ const panel=document.querySelector("#panel");
+ if(tab===0){
+ panel.innerHTML=`<div class="row tools"><input type="search" id="search" placeholder="${t[21]}" aria-label="${t[21]}" oninput="residents()"><label class="row"><input type="checkbox" ${unpaid?"checked":""} onchange="unpaid=this.checked;residents()">${t[22]}</label></div><div id="list"></div>`;residents();
+ }else if(tab===1){
+ panel.innerHTML=table([t[6],t[2],"MAD"],bills.filter(x=>x.m===month).flatMap(x=>{const rows=x.rows.filter(r=>included(r.id));return rows.length?[row([t[x.kind]+" · "+t[x.rows.length>1?29:28],rows.map(r=>blocks[r.id]+" "+money(r.value)).join(" / "),money(sum(rows.map(r=>r.value)))])]:[]}));
+ }else billForm(panel);
+}
+function residents(){
+ const q=document.querySelector("#search").value.trim().toLowerCase();
+ const list=people.filter(p=>included(p.b)&&(!unpaid||p.paid[month]<p.fee)&&(p.unit+" "+p.name).toLowerCase().includes(q));
+ document.querySelector("#list").innerHTML=`<p>${t[8]} · ${list.length} · ${months[month]} · MAD</p>`+table([t[8],t[39],t[27],t[24],""],list.map(p=>{
+ const left=p.fee-p.paid[month];
+ return row([p.unit+" · "+p.name,money(p.fee),money(p.paid[month]),money(left),left?`<button onclick="collect(${p.id})">${t[p.paid[month]?36:37]}<span> · ${t[23]}</span></button>`:t[38]]);
+ }));
+}
+function collect(id){
+ const p=people[id],left=p.fee-p.paid[month];
+ pay.innerHTML=`<h2>${p.name} · ${p.unit}</h2><p>${months[month]} · ${t[24]} ${money(left)} MAD</p><form><label>${t[17]}<input required inputmode="decimal" value="${(left/100).toFixed(2)}"></label><br><button class="primary">${t[23]}</button> <button type="button" onclick="pay.close()">${t[25]}</button></form>`;
+ const input=pay.querySelector("input");input.oninput=()=>input.setCustomValidity("");
+ pay.querySelector("form").onsubmit=e=>{e.preventDefault();const v=amount(input.value);
+ if(!v||v>left){input.setCustomValidity("0 < MAD ≤ "+left/100);input.reportValidity();return}
+ p.paid[month]+=v;pay.close();render()};
+ pay.showModal();
+}
+function billForm(panel){
+ panel.innerHTML=`<form><h2>${t[9]} · ${months[month]}</h2><div class="row">
+ <label>${t[6]}<select name="kind">${[12,13,14,15,16].map(k=>`<option value="${k}">${t[k]}</option>`).join("")}</select></label>
+ <label>${t[17]} · MAD<input name="cost" inputmode="decimal" value="1200"></label>
+ <label>${t[40]}<select name="basis"><option value="0">${t[18]}</option><option value="1">${t[19]}</option></select></label></div>
+ <br><div class="row">${blocks.map((b,i)=>`<label class="row"><input type="checkbox" name="building" value="${i}" ${included(i)?"checked":""}>${b} (${sizes[i]})</label>`).join("")}</div>
+ <output></output><button class="primary">${t[20]}</button></form>`;
+ const form=panel.querySelector("form");
+ function preview(){
+ const f=new FormData(form),rows=split(amount(f.get("cost")),f.getAll("building").map(Number),f.get("basis")==="1");
+ form.querySelector("output").textContent=rows.length?rows.map(r=>blocks[r.id]+" · "+money(r.value)+" MAD").join("   /   "):t[30];
+ form.querySelector("button").disabled=!rows.length;
+ return {m:month,kind:Number(f.get("kind")),rows};
+ }
+ form.oninput=preview;preview();
+ form.onsubmit=e=>{e.preventDefault();const bill=preview();if(!bill.rows.length)return;
+ bills.push(bill);block=bill.rows.length===1?bill.rows[0].id:-1;tab=1;render()};
+}
+reset();render();
+</script></html>

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
+import { ComplexField } from "./Complex";
 import { useApp } from "@/context/AppContext";
 
 interface OnboardingModalProps {
@@ -14,6 +15,7 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
 
   const [step, setStep] = useState<1 | 2>(1);
   const [name, setName] = useState("");
+  const [complexName, setComplexName] = useState("");
   const [city, setCity] = useState("Casablanca");
   const [defaultFee, setDefaultFee] = useState(200);
   const [openingBalance, setOpeningBalance] = useState(0);
@@ -62,6 +64,7 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
     }
     createBuilding({
       name: name.trim() || "Résidence Al Amal",
+      complexName: complexName.trim(),
       city: city.trim() || "Casablanca",
       defaultMonthlyFee: Number(defaultFee) || 200,
       openingBalance: Number(openingBalance) || 0,
@@ -117,6 +120,7 @@ export function OnboardingModal({ open, onClose }: OnboardingModalProps) {
                 />
               </div>
 
+              <ComplexField value={complexName} change={setComplexName} />
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">

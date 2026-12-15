@@ -119,7 +119,7 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
             >
               {data.buildings.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.name} — {b.city}
+                  {[b.complexName, b.name].filter(Boolean).join(" / ")} — {b.city}
                 </option>
               ))}
             </select>
@@ -300,7 +300,7 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
               >
                 {data.buildings.map((b) => (
                   <option key={b.id} value={b.id}>
-                    {b.name}
+                    {[b.complexName, b.name].filter(Boolean).join(" / ")}
                   </option>
                 ))}
               </select>

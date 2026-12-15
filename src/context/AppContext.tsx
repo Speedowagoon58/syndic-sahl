@@ -94,6 +94,7 @@ function syncWorkspaceAction(
 
 interface CreateBuildingInput {
   name: string;
+  complexName?: string;
   city: string;
   defaultMonthlyFee: number;
   openingBalance: number;
@@ -159,6 +160,7 @@ interface AppContextValue {
       Pick<
         Building,
         | "name"
+        | "complexName"
         | "city"
         | "defaultMonthlyFee"
         | "openingBalance"
@@ -206,14 +208,14 @@ interface AppContextValue {
     amount: number;
     method: PaymentMethod;
     note: string;
-  }) => Payment | null;
+  }) => Promise<Payment | null>;
   recordPaymentsBatch: (input: {
     apartmentId: string;
     monthKeys: string[];
     amountPerMonth: number;
     method: PaymentMethod;
     note: string;
-  }) => Payment[];
+  }) => Promise<Payment[]>;
   cancelPayment: (paymentId: string) => boolean;
   addExpense: (input: {
     category: ExpenseCategory;
@@ -589,6 +591,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const newBuilding: Building = {
         id: buildingId,
         name: input.name.trim() || "Nouvelle Résidence",
+        ownedByMe: true,
+        complexName: input.complexName?.trim(),
         city: input.city.trim() || "Casablanca",
         defaultMonthlyFee: Math.max(0, Number(input.defaultMonthlyFee) || 200),
         openingBalance: Number(input.openingBalance) || 0,
@@ -772,6 +776,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         Pick<
           Building,
           | "name"
+          | "complexName"
           | "city"
           | "defaultMonthlyFee"
           | "openingBalance"
@@ -954,14 +959,59 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [data.apartments, guardWritable, handleSyncError, showToast, t.common.saved]
   );
 
+  const savingReceipts = useRef(false);
+  const saveReceipts = useCallback(async (created: Payment[], batch: boolean) => {
+    if (savingReceipts.current) return false;
+    const conflict = {
+      fr: "Un reçu existe déjà pour un mois sélectionné. Aucun paiement ajouté.",
+      ar: "يوجد وصل لأحد الأشهر المحددة. لم تُضف أي دفعة.",
+      en: "A selected month already has a receipt. No payments added.",
+    }[data.locale];
+    if (created.some(c => data.payments.some(p =>
+      p.apartmentId === c.apartmentId && p.monthKey === c.monthKey))) {
+      showToast(conflict);
+      return false;
+    }
+    savingReceipts.current = true;
+    try {
+      if (cloudConnected) {
+        const response = await fetch("/api/workspace", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(batch
+            ? {action: "record_payments_batch", payload: {payments: created}}
+            : {action: "record_payment", payload: {payment: created[0]}}),
+        });
+        if (!response.ok) {
+          if (response.status === 409) showToast(conflict);
+          else handleSyncError(response.status);
+          await refreshWorkspace();
+          return false;
+        }
+        const result = await response.json();
+        if (result.mode !== "neon" || !result.ok) throw Error("Payment not confirmed");
+      }
+      setData(prev => ({
+        ...prev,
+        payments: [...prev.payments, ...created.filter(c => !prev.payments.some(p => p.id === c.id))],
+      }));
+      return true;
+    } catch {
+      handleSyncError();
+      await refreshWorkspace();
+      return false;
+    } finally {
+      savingReceipts.current = false;
+    }
+  }, [cloudConnected, data.locale, data.payments, handleSyncError, refreshWorkspace, showToast]);
+
   const recordPayment = useCallback(
-    (input: {
+    async (input: {
       apartmentId: string;
       monthKey: string;
       amount: number;
       method: PaymentMethod;
       note: string;
-    }): Payment | null => {
+    }): Promise<Payment | null> => {
       if (!guardWritable()) return null;
       const receiptNumber = generateReceiptNumber(data.payments, input.monthKey);
       const newPayment: Payment = {
@@ -976,25 +1026,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         paidAt: new Date().toISOString(),
       };
 
-      setData((prev) => {
-        const filtered = prev.payments.filter(
-          (p) =>
-            !(
-              p.apartmentId === input.apartmentId &&
-              p.monthKey === input.monthKey
-            )
-        );
-        return {
-          ...prev,
-          payments: [...filtered, newPayment],
-        };
-      });
-
-      syncWorkspaceAction(
-        "record_payment",
-        { payment: newPayment },
-        handleSyncError
-      );
+      if (!(await saveReceipts([newPayment], false))) return null;
       appendAuditEntry(
         activeBuilding.id,
         "record_payment",
@@ -1003,17 +1035,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       showToast(t.common.saved);
       return newPayment;
     },
-    [activeBuilding, appendAuditEntry, data.payments, guardWritable, handleSyncError, showToast, t.common.saved]
+    [activeBuilding, appendAuditEntry, data.payments, guardWritable, saveReceipts, showToast, t.common.saved]
   );
 
   const recordPaymentsBatch = useCallback(
-    (input: {
+    async (input: {
       apartmentId: string;
       monthKeys: string[];
       amountPerMonth: number;
       method: PaymentMethod;
       note: string;
-    }): Payment[] => {
+    }): Promise<Payment[]> => {
       if (!guardWritable()) return [];
       const uniqueMonths = Array.from(new Set(input.monthKeys)).sort();
       if (uniqueMonths.length === 0) return [];
@@ -1042,23 +1074,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         virtualList = [...virtualList, payment];
       }
 
-      const monthSet = new Set(uniqueMonths);
-      setData((prev) => ({
-        ...prev,
-        payments: [
-          ...prev.payments.filter(
-            (p) =>
-              !(p.apartmentId === input.apartmentId && monthSet.has(p.monthKey))
-          ),
-          ...created,
-        ],
-      }));
-
-      syncWorkspaceAction(
-        "record_payments_batch",
-        { payments: created },
-        handleSyncError
-      );
+      if (!(await saveReceipts(created, true))) return [];
       const totalBatch = created.reduce((sum, p) => sum + p.amount, 0);
       appendAuditEntry(
         activeBuilding.id,
@@ -1068,7 +1084,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       showToast(t.common.saved);
       return created;
     },
-    [activeBuilding, appendAuditEntry, data.payments, guardWritable, handleSyncError, showToast, t.common.saved]
+    [activeBuilding, appendAuditEntry, data.payments, guardWritable, saveReceipts, showToast, t.common.saved]
   );
 
   const cancelPayment = useCallback(

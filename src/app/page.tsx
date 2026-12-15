@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Building2, Clock, Lock, MessageCircle, Moon, Plus, ShieldAlert, Sun } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { ComplexOverview } from "@/components/Complex";
 import { AppShell } from "@/components/AppShell";
 import { AuthControls } from "@/components/AuthControls";
 import { CommunityTab } from "@/components/CommunityTab";
@@ -483,6 +484,7 @@ export default function HomePage() {
   return (
     <>
       <AppShell onOpenOnboarding={() => setOnboardingOpen(true)}>
+        <ComplexOverview />
         <div key={activeTab} className="ss-animate-tab">
           {activeTab === "payments" && <PaymentsTab />}
           {activeTab === "expenses" && <ExpensesTab />}
