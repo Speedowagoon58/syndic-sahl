@@ -41,8 +41,7 @@ export const FOUNDER_ACCOUNT_HOLDER = "MOHAMMED BOULAHOUAJEB";
 export const FOUNDER_RIB = "230 330 2553344211014900 58";
 export const FOUNDER_IBAN = "MA64 2303 3025 5334 4211 0149 0058";
 export const FOUNDER_BIC = "CIHMMAMC";
-export const FOUNDER_CASHPLUS_NAME = "MOHAMMED BOULAHOUAJEB";
-// Replace with your real WhatsApp number (2126XXXXXXXX) to receive access & upgrade requests directly
-export const FOUNDER_WHATSAPP = "212600000000";
+export const FOUNDER_CASHPLUS_NAME = "MOHAMMED BOULAHOUAJEB — +212 690-746018";
+export const FOUNDER_WHATSAPP = "212690746018";
 
 export const STORAGE_KEY = "syndicsahl_data_v1";
