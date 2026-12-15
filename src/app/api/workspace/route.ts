@@ -788,7 +788,12 @@ export async function POST(request: Request) {
         update syndic_buildings set
           plan_status = ${planStatus},
           trial_ends_at = ${trialEndsAt},
-          plan_expires_at = ${planExpiresAt}
+          plan_expires_at = case
+            when plan_status = 'active' and ${planStatus} = 'active'
+              and plan_expires_at >= '2090-01-01T00:00:00Z'::timestamptz
+            then greatest(plan_expires_at, ${planExpiresAt}::timestamptz)
+            else ${planExpiresAt}::timestamptz
+          end
         where id = ${buildingId}
       `;
     } else if (action === "delete_building") {

@@ -1,4 +1,4 @@
-import { isVerifiedDirectoryFounder, getVerifiedDirectoryEmail, getDirectoryBuildingIds, readSyndicDirectoryEdit } from "../src/lib/syndic-directory";
+import { isVerifiedDirectoryFounder, getVerifiedDirectoryEmail, getDirectoryBuildingIds, readSyndicDirectoryEdit, readSyndicDirectoryLifetime } from "../src/lib/syndic-directory";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -619,5 +619,20 @@ describe("founder syndic directory", () => {
       buildingName: "", email: "other@example.com", status: "approved", trialDays: 9999,
     });
     assert.deepEqual(details, { userId: "user_1", grantId: "g1", fullName: "Name", phone: "1".repeat(40), buildingName: "" });
+  });
+});
+
+describe("founder directory lifetime grants", () => {
+  it("accepts an exact Clerk account/building pair and ignores caller-supplied plan fields", () => {
+    assert.deepEqual(readSyndicDirectoryLifetime({
+      action: "grant_lifetime", userId: "user_syndic1", buildingId: "building-1", planStatus: "trial",
+    }), { userId: "user_syndic1", buildingId: "building-1" });
+  });
+  it("rejects missing or ambiguous identities and other actions", () => {
+    const valid = { action: "grant_lifetime", userId: "user_syndic1", buildingId: "building-1" };
+    assert.equal(readSyndicDirectoryLifetime({ ...valid, userId: "" }), null);
+    assert.equal(readSyndicDirectoryLifetime({ ...valid, userId: "user_one user_two" }), null);
+    assert.equal(readSyndicDirectoryLifetime({ ...valid, buildingId: ["building-1", "building-2"] }), null);
+    assert.equal(readSyndicDirectoryLifetime({ ...valid, action: "grant_access" }), null);
   });
 });

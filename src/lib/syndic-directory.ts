@@ -23,3 +23,12 @@ export function readSyndicDirectoryEdit(value: unknown) {
   return { userId, grantId, fullName: fullName.trim().slice(0, 120),
     phone: phone.trim().slice(0, 40), buildingName: buildingName.trim().slice(0, 120) };
 }
+
+export function readSyndicDirectoryLifetime(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const { action, userId, buildingId } = value as Record<string, unknown>;
+  if (action !== "grant_lifetime" ||
+      typeof userId !== "string" || !/^user_[A-Za-z0-9_-]{1,120}$/.test(userId) ||
+      typeof buildingId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(buildingId)) return null;
+  return { userId, buildingId };
+}

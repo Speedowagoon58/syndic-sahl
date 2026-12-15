@@ -10,7 +10,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
-import { PLANS, TRIAL_DAYS } from "@/lib/config";
+import { LIFETIME_EXPIRES_ISO, PLANS, TRIAL_DAYS } from "@/lib/config";
 import {
   generateReceiptNumber,
   getBuildingReferenceCode,
@@ -1186,7 +1186,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (buildingId: string, months: number) => {
       const expires = new Date();
       expires.setMonth(expires.getMonth() + months);
-      const expiresIso = expires.toISOString();
+      const expiresIso = months === 1200 ? LIFETIME_EXPIRES_ISO : expires.toISOString();
       const target = data.buildings.find((b) => b.id === buildingId);
       setData((prev) => ({
         ...prev,
