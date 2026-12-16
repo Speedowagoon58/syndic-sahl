@@ -203,9 +203,8 @@ export async function ensureNeonSchema(): Promise<void> {
         `,
       ]);
 
-      // Wave 4: All indexes + seed check in parallel
-      const [countRows] = await Promise.all([
-        sql`select count(*)::int as cnt from syndic_buildings`,
+      // Wave 4: Indexes and additive migrations
+      await Promise.all([
         sql`create index if not exists idx_syndic_apt_building on syndic_apartments(building_id, sort_order)`,
         sql`create index if not exists idx_syndic_pay_building on syndic_payments(building_id, month_key)`,
         sql`create index if not exists idx_syndic_exp_building on syndic_expenses(building_id, expense_date desc)`,
@@ -219,11 +218,6 @@ export async function ensureNeonSchema(): Promise<void> {
         sql`create unique index if not exists idx_syndic_grants_email_lower on syndic_access_grants(lower(email))`,
         sql`create index if not exists idx_syndic_grants_status on syndic_access_grants(status, created_at desc)`,
       ]);
-
-      const count = Number(countRows[0]?.cnt ?? 0);
-      if (count === 0) {
-        await seedNeonDatabase(sql);
-      }
     })().catch((err) => {
       schemaReadyPromise = null;
       throw err;

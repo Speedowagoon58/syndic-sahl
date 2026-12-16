@@ -16,31 +16,45 @@ export function saveLocale(locale: Locale): void {
   }
 }
 
-export function loadAppData(): AppData {
+const PREFS_KEY = STORAGE_KEY + ":preferences";
+
+export function savePreferences({locale, theme, whatsappLang, activeBuildingId}: AppData) {
+  try {
+    window.localStorage.setItem(PREFS_KEY, JSON.stringify({locale, theme, whatsappLang, activeBuildingId}));
+  } catch {
+    // Preferences remain available in memory.
+  }
+}
+
+function emptyWorkspace(): AppData {
+  return { locale:"fr", theme:"light", whatsappLang:"darija", activeBuildingId:"",
+    buildings:[], apartments:[], payments:[], expenses:[], subscriptionRequests:[],
+    memberships:[], announcements:[], tickets:[], auditLogs:[], myRoles:{} };
+}
+
+export function loadAppData(local = false): AppData {
   if (typeof window === "undefined") {
-    return createSeedData();
+    return emptyWorkspace();
   }
   try {
     const storedLocale = window.localStorage.getItem(LOCALE_KEY);
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const seed = { ...createSeedData(), locale: normalizeLocale(storedLocale) };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-      return seed;
-    }
-    const parsed = JSON.parse(raw) as Partial<AppData>;
-    if (!parsed || !Array.isArray(parsed.buildings) || parsed.buildings.length === 0) {
-      const seed = { ...createSeedData(), locale: normalizeLocale(storedLocale) };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-      return seed;
-    }
-    return {
+    const saved = window.localStorage.getItem(PREFS_KEY);
+    const parsed = (JSON.parse((local ? raw : saved || raw) || "{}") ?? {}) as Partial<AppData>;
+    const prefs = {
+      ...emptyWorkspace(),
+      activeBuildingId: typeof parsed.activeBuildingId === "string" ? parsed.activeBuildingId : "",
       locale: normalizeLocale(storedLocale ?? parsed.locale),
       theme: parsed.theme === "dark" ? "dark" : "light",
       whatsappLang:
         parsed.whatsappLang === "fr" || parsed.whatsappLang === "ar"
           ? parsed.whatsappLang
           : "darija",
+    } satisfies AppData;
+    // Restore locally saved records only after the server explicitly selects local mode.
+    if (!local || !Array.isArray(parsed.buildings) || !parsed.buildings.length) return prefs;
+    return {
+      ...prefs,
       activeBuildingId: parsed.activeBuildingId || parsed.buildings[0].id,
       buildings: parsed.buildings,
       apartments: Array.isArray(parsed.apartments) ? parsed.apartments : [],
@@ -61,7 +75,7 @@ export function loadAppData(): AppData {
           : {},
     };
   } catch {
-    return createSeedData();
+    return emptyWorkspace();
   }
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import React, {
   createContext,
   useCallback,
@@ -26,6 +27,7 @@ import {
   saveLocale,
   resetDemoAppData,
   saveAppData,
+  savePreferences,
 } from "@/lib/storage";
 import type {
   AnnouncementCategory,
@@ -111,6 +113,7 @@ interface CreateBuildingInput {
 interface AppContextValue {
   hydrated: boolean;
   workspaceReady: boolean;
+  workspaceFailed: boolean;
   authRequired: boolean;
   cloudConnected: boolean;
   isFounder: boolean;
@@ -291,6 +294,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ownedBuildingsCount, setOwnedBuildingsCount] = useState(0);
   const [accessGrant, setAccessGrant] = useState<PlatformAccessGrant | null>(null);
   const [authRequired, setAuthRequired] = useState(false);
+  const pathname = usePathname();
+  const [localMode, setLocalMode] = useState(false);
+  const [workspaceFailed, setWorkspaceFailed] = useState(false);
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const [activeTab, setActiveTab] = useState<AppTab>("payments");
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>(() =>
@@ -383,8 +389,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!hydrated) return;
-    const pathname =
-      typeof window !== "undefined" ? window.location.pathname : "";
     const skipWorkspaceFetch =
       pathname.startsWith("/r/") ||
       pathname.startsWith("/receipt/") ||
@@ -400,33 +404,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     let active = true;
-    fetch("/api/workspace")
+    fetch("/api/workspace", {cache:"no-store"})
       .then((res) => (res.ok ? res.json() : null))
       .then((remote) => {
         if (!active) return;
-        if (remote) {
-          applyRemoteWorkspace(remote as Record<string, unknown>);
-        }
+        const local = remote?.mode === "local";
+        const valid = local || remote?.mode === "auth_required" || (remote?.mode === "neon" && Array.isArray(remote.buildings));
+        setWorkspaceFailed(!valid);
+        setLocalMode(local);
+        if (local) setData(loadAppData(true));
+        else if (valid) applyRemoteWorkspace(remote);
         setWorkspaceReady(true);
       })
       .catch(() => {
-        if (active) setWorkspaceReady(true);
+        if (active) { setWorkspaceFailed(true); setWorkspaceReady(true); }
       });
 
     return () => {
       active = false;
     };
-  }, [applyRemoteWorkspace, hydrated]);
+  }, [applyRemoteWorkspace, hydrated, pathname]);
 
   useEffect(() => {
     if (!hydrated) return;
-    if (!authRequired && workspaceReady) {
+    if (localMode && !authRequired && workspaceReady) {
       saveAppData(data);
+    } else if (cloudConnected && !workspaceFailed) {
+      savePreferences(data);
     }
     document.documentElement.lang = data.locale;
     document.documentElement.dir = data.locale === "ar" ? "rtl" : "ltr";
     document.documentElement.classList.toggle("dark", data.theme === "dark");
-  }, [authRequired, data, hydrated, workspaceReady]);
+  }, [authRequired, data, hydrated, workspaceReady, localMode, cloudConnected, workspaceFailed]);
 
   const hasBuildings = data.buildings.length > 0;
 
@@ -1852,6 +1861,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     () => ({
       hydrated,
       workspaceReady,
+      workspaceFailed,
       authRequired,
       cloudConnected,
       isFounder: effectiveIsFounder,
@@ -1920,6 +1930,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [
       hydrated,
       workspaceReady,
+      workspaceFailed,
       authRequired,
       cloudConnected,
       effectiveIsFounder,

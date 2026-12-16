@@ -1,7 +1,7 @@
 export type Block = {name:string; units:string; fee:string; balance:string; prefix:string; rib:string; shop:string};
 export type Setup = {complex:string; city:string; blocks:Block[]};
 export const MAX_BLOCKS = 100;
-export const blankBlock = (name=""):Block => ({name,units:"12",fee:"200",balance:"0",prefix:"Apt",rib:"",shop:""});
+export const blankBlock = (name=""):Block => ({name,units:"",fee:"",balance:"0",prefix:"Apt",rib:"",shop:""});
 export const numberOf = (v:string) => Number(v.replace(",","."));
 const money = (v:string) => typeof v==="string" && /^\d{1,9}([.,]\d{1,2})?$/.test(v);
 export const key = (s:string) => s.trim().normalize().toLowerCase();

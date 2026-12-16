@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {createProperty} from "../src/lib/create-property.ts";
 import {blankBlock,monthly,validSetup} from "../src/lib/quick-start.ts";
-const {PGlite}=createRequire(new URL("../node_modules/complex-verification/package.json",import.meta.url))("@electric-sql/pglite");
+const {PGlite}=createRequire(process.env.SIGNUP_DEPS || new URL("../node_modules/complex-verification/package.json",import.meta.url))("@electric-sql/pglite");
 const db=new PGlite();
 const ddl=readFileSync("src/lib/neon.ts","utf8");
 for(const name of ["buildings","apartments","memberships","audit_logs","access_grants"]){
@@ -16,11 +16,13 @@ const sql=(strings,...args)=>tx=>tx.query(strings.reduce((s,v,i)=>s+(i?'$'+i:'')
 sql.transaction=queries=>db.transaction(async tx=>{const rows=[];for(const q of queries)rows.push(await q(tx));return rows});
 const owner={userId:"test",primaryEmail:"test@example.com",fullName:"Test"};
 const grant={id:"g",status:"approved",trialDays:30};
-const setup={complex:"Atlas",city:"Rabat",blocks:[blankBlock("A"),{...blankBlock("B"),units:"8",fee:"150",shop:"300"}]};
-const single={...setup,complex:"",blocks:[blankBlock("C")]};
+const fixture=name=>({...blankBlock(name),units:"12",fee:"200"});
+assert.equal(validSetup({complex:"",city:"Rabat",blocks:[blankBlock("A")]}),false);
+const setup={complex:"Atlas",city:"Rabat",blocks:[fixture("A"),{...blankBlock("B"),units:"8",fee:"150",shop:"300"}]};
+const single={...setup,complex:"",blocks:[fixture("C")]};
 const save=async(d,id=crypto.randomUUID(),g=grant)=>(await createProperty(sql,owner,false,g,{setup:d,requestId:id})).status;
 assert.equal(monthly(setup.blocks[1]),1500);
-assert.equal(validSetup({...setup,blocks:[blankBlock("A"),blankBlock(" a ")]}),false);
+assert.equal(validSetup({...setup,blocks:[fixture("A"),fixture(" a ")]}),false);
 assert.equal(await save(single,crypto.randomUUID(),null),403);
 assert.equal(await save({...setup,blocks:single.blocks}),400);
 await db.exec("alter table syndic_apartments add constraint reject_shop check(unit_label <> 'Magasin RDC')");

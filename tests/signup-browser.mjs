@@ -12,6 +12,25 @@ const browser=await chromium.launch({channel:"chrome",headless:true});
 const dir=process.env.SIGNUP_SHOTS || "node_modules/complex-verification/signup-shots";
 mkdirSync(dir,{recursive:true});
 try{
+{
+ const page=await browser.newPage();
+ page.setDefaultTimeout(6000);
+ const key="syndicsahl_data_v1";
+ const old=JSON.stringify({buildings:[{id:"bld-atlas-casa",name:"Résidence Atlas"}]});
+ await page.addInitScript(([k,v])=>localStorage.setItem(k,v),[key,old]);
+ let failed=true;
+ await page.route("**/api/workspace",r=>r.fulfill(failed?{status:503,json:{}}:{json:{mode:"neon",buildings:[],canCreateBuilding:false}}));
+ await page.goto("http://127.0.0.1:"+server.address().port);
+ await page.getByText("↻",{exact:false}).waitFor();
+ assert.ok(!(await page.locator("body").innerText()).includes("Résidence Atlas"));
+ failed=false;
+ await page.getByText("↻",{exact:false}).click();
+ await page.locator("main button").nth(1).waitFor();
+ assert.ok(!(await page.locator("body").innerText()).includes("Résidence Atlas"));
+ assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),old);
+ await page.close();
+ console.log("cached demo isolation and retry OK");
+}
 for(const lang of ["en","fr","ar"]){
  const page=await browser.newPage();
  page.setDefaultTimeout(5000);
@@ -45,6 +64,8 @@ for(const lang of ["en","fr","ar"]){
  assert.equal(await page.locator('input[type=number]').count(),2);
  await page.locator("#access-building").fill("Atlas");
  await page.locator('input[type=number]').first().fill("3");
+ assert.equal(await page.locator("#access-units").inputValue(),"");
+ await page.locator("#access-units").fill("12");
  await page.locator("#access-city").fill("Rabat");
  await shots("complex");
  await page.locator('form button[type=submit]').click();
@@ -57,6 +78,10 @@ for(const lang of ["en","fr","ar"]){
  await shots("resume");
  await page.locator("form button[type=submit]").click();
  assert.equal(await page.locator("fieldset").count(),3);
+ for(const row of await page.locator("fieldset").all()){
+   const fee=row.locator("input").nth(2);
+   assert.equal(await fee.inputValue(),"");await fee.fill("200");
+ }
  await shots("details");
  await page.locator("form button[type=submit]").click();
  await shots("review");

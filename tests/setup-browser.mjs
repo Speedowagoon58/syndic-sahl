@@ -2,7 +2,7 @@ import {createRequire} from "node:module";
 import {createServer} from "node:http";
 import assert from "node:assert/strict";
 import next from "next";
-const {chromium}=createRequire(new URL("../node_modules/complex-verification/package.json",import.meta.url))("playwright-core");
+const {chromium}=createRequire(process.env.SIGNUP_DEPS || new URL("../node_modules/complex-verification/package.json",import.meta.url))("playwright-core");
 const app=next({dir:process.cwd(),dev:false});
 await app.prepare();
 const server=createServer(app.getRequestHandler());
@@ -33,6 +33,8 @@ for(const [lang,multi,limit] of [["en",true,4],["ar",false,1],["fr",true,1]]){
  await submit();
  if(limit===1&&multi){await form.locator('[role="alert"]').waitFor();assert.equal(payload,undefined);console.log(lang,"limit OK");continue}
  assert.equal(await form.locator("fieldset").count(),multi?3:1);
+ await inputs.nth(multi?1:0).fill("12");
+ await inputs.nth(multi?2:1).fill("200");
  if(multi){
    await inputs.nth(1).fill("8");
    await form.locator("fieldset button").first().click();

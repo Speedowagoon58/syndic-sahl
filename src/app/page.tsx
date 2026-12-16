@@ -26,6 +26,7 @@ export default function HomePage() {
   const {
     hydrated,
     workspaceReady,
+    workspaceFailed,
     authRequired,
     cloudConnected,
     isFounder,
@@ -49,11 +50,11 @@ export default function HomePage() {
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [reqName, setReqName] = useState("");
   const [kind,setKind]=useState<"single"|"complex"|null>(null);
-  const [count,setCount]=useState("2");
+  const [count,setCount]=useState("");
   const l=signup[locale];
   const [reqBuilding, setReqBuilding] = useState("");
   const [reqCity, setReqCity] = useState("");
-  const [reqUnits, setReqUnits] = useState(12);
+  const [reqUnits, setReqUnits] = useState("");
   const [reqPhone, setReqPhone] = useState("");
   const [reqSubmitting, setReqSubmitting] = useState(false);
   const [buildingInvalid, setBuildingInvalid] = useState(false);
@@ -62,6 +63,10 @@ export default function HomePage() {
 
   if (!hydrated || !workspaceReady) {
     return <LoadingScreen locale={locale} statusText={t.common.loading} />;
+  }
+
+  if (workspaceFailed) {
+    return <main className="grid min-h-screen place-items-center p-6"><button className="rounded-xl border p-4" onClick={()=>window.location.reload()}>{t.common.syncErrorToast} ↻</button></main>;
   }
 
   if (authRequired) {
@@ -155,7 +160,7 @@ export default function HomePage() {
           buildingName: reqBuilding.trim(),
           city: reqCity.trim(),
           requestedBuildings:kind==="complex"?Number(count):1,
-        unitsEstimate: Number(reqUnits) || 12,
+        unitsEstimate: Number(reqUnits),
           phone: reqPhone.trim(),
         });
         if (res.ok) showToast(t.common.accessPendingTitle);
@@ -175,7 +180,7 @@ export default function HomePage() {
         email: accessGrant?.email || "",
         buildingName: accessGrant?.buildingName || reqBuilding || "Ma Résidence",
         city: accessGrant?.city || reqCity,
-        unitsEstimate: accessGrant?.unitsEstimate || reqUnits,
+        unitsEstimate: accessGrant?.unitsEstimate || Number(reqUnits),
       })
     );
 
@@ -297,7 +302,7 @@ export default function HomePage() {
                     type="text"
                     value={reqName}
                     onChange={(e) => setReqName(e.target.value)}
-                    placeholder={t.settings.inviteNamePlaceholder}
+
                     className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                   />
                 </div>
@@ -318,7 +323,7 @@ export default function HomePage() {
                       setReqBuilding(e.target.value);
                       if (e.target.value.trim()) setBuildingInvalid(false);
                     }}
-                    placeholder={kind==="complex"?"Résidence Al Amal":"Bâtiment A"}
+
                     className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                   />
                   {buildingInvalid && (
@@ -355,7 +360,7 @@ export default function HomePage() {
                       min={1}
                       max={500} required
                       value={reqUnits}
-                      onChange={(e) => setReqUnits(Number(e.target.value))}
+                      onChange={(e) => setReqUnits(e.target.value)}
                       className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 tabular-nums text-base text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                     />
                   </div>
@@ -370,7 +375,7 @@ export default function HomePage() {
                     type="tel"
                     value={reqPhone}
                     onChange={(e) => setReqPhone(e.target.value)}
-                    placeholder="06..."
+
                     className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                   />
                 </div>
