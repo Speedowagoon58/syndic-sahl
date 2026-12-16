@@ -9,13 +9,14 @@ const words = {
 export type SetupLocale=keyof typeof words;
 export const setupText=(locale:SetupLocale)=>words[locale].split("|");
 export function useSetup(locale:SetupLocale, limit:number, existing:string[], uuid:()=>string,
-  save:(draft:Setup,requestId:string)=>Promise<number>){
+  save:(draft:Setup,requestId:string)=>Promise<number>, initial?:{requestedBuildings?:number;buildingName:string;city:string;unitsEstimate:number}|null){
   const t=setupText(locale);
-  const [step,setStep]=useState(0);
-  const [multi,setMulti]=useState(false);
-  const [name,setName]=useState("");
-  const [city,setCity]=useState("");
-  const [count,setCount]=useState("2");
+  const resume=!!initial?.requestedBuildings;
+  const [step,setStep]=useState(resume?1:0);
+  const [multi,setMulti]=useState((initial?.requestedBuildings??0)>1);
+  const [name,setName]=useState(resume?initial.buildingName:"");
+  const [city,setCity]=useState(resume?initial.city:"");
+  const [count,setCount]=useState(String(Math.max(2,initial?.requestedBuildings??2)));
   const [blocks,setBlocks]=useState<Block[]>([]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -38,7 +39,7 @@ export function useSetup(locale:SetupLocale, limit:number, existing:string[], uu
       if(n>limit)return setError(t[28]+" "+limit+". "+t[29]);
       if(multi&&existing.some(s=>key(s)===key(name)))return setError(t[31]);
       setBlocks(old=>Array.from({length:multi?Math.max(n,old.length):1},(_,i)=>{
-        const b=old[i]??{...blankBlock(t[12]+" "+(i+1)),prefix:locale==="ar"?"شقة":"Apt"};
+        const b=old[i]??{...blankBlock(t[12]+" "+(i+1)),units:String(resume && n===initial.requestedBuildings ? Math.max(1,Math.floor(initial.unitsEstimate/n)+Number(i<initial.unitsEstimate%n)):12),prefix:locale==="ar"?"شقة":"Apt"};
         return multi?b:{...b,name:name.trim()};
       }));
       setStep(2);return;

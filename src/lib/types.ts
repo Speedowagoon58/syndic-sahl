@@ -163,6 +163,7 @@ export interface PlatformAccessGrant {
   fullName: string;
   buildingName: string;
   city: string;
+  requestedBuildings?: number;
   unitsEstimate: number;
   phone: string;
   status: AccessGrantStatus;

@@ -1,0 +1,5 @@
+export const signup = {
+ en:{building:"Add a building",complex:"Add a complex",title:"What would you like to add?",hint:"Choose a property to request access. After approval, you can set up units and fees.",approval:"Your administrator will review these details before you can create the property.",count:"Buildings requested",units:"Total apartments",name:"Property name"},
+ fr:{building:"Ajouter un immeuble",complex:"Ajouter un ensemble immobilier",title:"Que souhaitez-vous ajouter ?",hint:"Choisissez le type de propriété pour demander l’accès. Après validation, configurez les lots et les cotisations.",approval:"L’administrateur vérifiera ces informations avant la création.",count:"Immeubles demandés",units:"Total des appartements",name:"Nom de la propriété"},
+ ar:{building:"إضافة عمارة",complex:"إضافة مجمع سكني",title:"ماذا تريد أن تضيف؟",hint:"اختر نوع العقار لطلب الولوج. بعد الموافقة، يمكنك إعداد الشقق والواجبات.",approval:"سيراجع المسؤول هذه المعلومات قبل إنشاء العقار.",count:"عدد العمارات المطلوبة",units:"مجموع الشقق",name:"اسم العقار"},
+};

@@ -149,7 +149,8 @@ interface AppContextValue {
     fullName: string;
     buildingName: string;
     city: string;
-    unitsEstimate: number;
+    requestedBuildings?: number;
+      unitsEstimate: number;
     phone: string;
   }) => Promise<{ ok: boolean; status?: string; error?: string }>;
   createBuilding: (input: CreateBuildingInput) => Building;
@@ -692,6 +693,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       fullName: string;
       buildingName: string;
       city: string;
+      requestedBuildings?: number;
       unitsEstimate: number;
       phone: string;
     }): Promise<{ ok: boolean; status?: string; error?: string }> => {

@@ -215,6 +215,7 @@ export async function ensureNeonSchema(): Promise<void> {
         sql`create index if not exists idx_syndic_audit_building on syndic_audit_logs(building_id, created_at desc)`,
         sql`create index if not exists idx_syndic_ann_building on syndic_announcements(building_id, pinned desc, created_at desc)`,
         sql`create index if not exists idx_syndic_tkt_building on syndic_tickets(building_id, created_at desc)`,
+        sql`alter table syndic_access_grants add column if not exists requested_buildings integer`,
         sql`create unique index if not exists idx_syndic_grants_email_lower on syndic_access_grants(lower(email))`,
         sql`create index if not exists idx_syndic_grants_status on syndic_access_grants(status, created_at desc)`,
       ]);

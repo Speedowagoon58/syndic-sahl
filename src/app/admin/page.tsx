@@ -509,7 +509,8 @@ function AdminDashboardContent() {
   const handleUpdateGrantStatus = async (
     grantId: string,
     status: "approved" | "revoked" | "pending",
-    trialDays?: number
+    trialDays?: number,
+    maxBuildings?: number
   ) => {
     try {
       const res = await fetch("/api/admin/access", {
@@ -517,7 +518,7 @@ function AdminDashboardContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "update_grant_status",
-          payload: { grantId, status, trialDays },
+          payload: { grantId, status, trialDays, maxBuildings },
         }),
       });
       const json = (await res.json()) as { ok?: boolean; grant?: PlatformAccessGrant };
@@ -848,11 +849,11 @@ function AdminDashboardContent() {
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => handleUpdateGrantStatus(g.id, "approved", TRIAL_DAYS)}
+                        onClick={() => handleUpdateGrantStatus(g.id, "approved", TRIAL_DAYS, g.requestedBuildings || undefined)}
                         className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
                       >
                         <Check className="h-3.5 w-3.5" />
-                        {t.admin.approveTrial30}
+                        {t.admin.approveTrial30} {g.requestedBuildings ? " · "+g.requestedBuildings+" 🏢" : ""}
                       </button>
                       <button
                         type="button"

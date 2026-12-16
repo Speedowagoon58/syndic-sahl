@@ -11,6 +11,9 @@ import { AuthControls } from "@/components/AuthControls";
 import { CommunityTab } from "@/components/CommunityTab";
 import { ExpensesTab } from "@/components/ExpensesTab";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import {PropertyChoices} from "@/components/PropertyChoices";
+import {signup} from "@/lib/signup";
+import {setupText} from "@/lib/use-setup";
 import { FirstSetup, OnboardingModal } from "@/components/OnboardingModal";
 import { PaymentsTab } from "@/components/PaymentsTab";
 import { ReportTab } from "@/components/ReportTab";
@@ -45,8 +48,11 @@ export default function HomePage() {
   } = useApp();
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [reqName, setReqName] = useState("");
+  const [kind,setKind]=useState<"single"|"complex"|null>(null);
+  const [count,setCount]=useState("2");
+  const l=signup[locale];
   const [reqBuilding, setReqBuilding] = useState("");
-  const [reqCity, setReqCity] = useState("Casablanca");
+  const [reqCity, setReqCity] = useState("");
   const [reqUnits, setReqUnits] = useState(12);
   const [reqPhone, setReqPhone] = useState("");
   const [reqSubmitting, setReqSubmitting] = useState(false);
@@ -61,12 +67,12 @@ export default function HomePage() {
   if (authRequired) {
     return (
       <div className="min-h-screen flex flex-col justify-between bg-[#F6F6F4] p-4 text-zinc-950 dark:bg-[#09090B] dark:text-zinc-100">
-        <header className="mx-auto flex w-full max-w-5xl items-center justify-between py-2">
+        <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 py-2">
           <div className="flex items-center gap-2.5">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-xs font-bold text-white dark:bg-zinc-100 dark:text-zinc-950">
               S
             </div>
-            <span className="text-sm font-semibold tracking-tight">
+            <span className="text-sm font-semibold tracking-tight max-[420px]:hidden">
               {locale === "ar" ? APP_NAME_AR : APP_NAME}
             </span>
           </div>
@@ -88,7 +94,7 @@ export default function HomePage() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-md py-8">
+        <main className="mx-auto w-full max-w-lg py-5">
           <div className="ss-animate-fade-up rounded-xl border border-zinc-200/90 bg-white p-6 text-center shadow-xs dark:border-zinc-800 dark:bg-[#111113]">
             <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
               <Lock className="h-4 w-4" />
@@ -148,7 +154,8 @@ export default function HomePage() {
           fullName: reqName.trim(),
           buildingName: reqBuilding.trim(),
           city: reqCity.trim(),
-          unitsEstimate: Number(reqUnits) || 12,
+          requestedBuildings:kind==="complex"?Number(count):1,
+        unitsEstimate: Number(reqUnits) || 12,
           phone: reqPhone.trim(),
         });
         if (res.ok) showToast(t.common.accessPendingTitle);
@@ -174,12 +181,12 @@ export default function HomePage() {
 
     return (
       <div className="min-h-screen flex flex-col justify-between bg-[#F6F6F4] p-4 text-zinc-950 dark:bg-[#09090B] dark:text-zinc-100">
-        <header className="mx-auto flex w-full max-w-5xl items-center justify-between py-2">
+        <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 py-2">
           <div className="flex items-center gap-2.5">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-xs font-bold text-white dark:bg-zinc-100 dark:text-zinc-950">
               S
             </div>
-            <span className="text-sm font-semibold tracking-tight">
+            <span className="text-sm font-semibold tracking-tight max-[420px]:hidden">
               {locale === "ar" ? APP_NAME_AR : APP_NAME}
             </span>
           </div>
@@ -236,7 +243,7 @@ export default function HomePage() {
               <p className="mt-2 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
                 {t.common.accessRevokedDesc}
               </p>
-              <p className="mt-4 border-t border-zinc-100 pt-4 text-[11px] leading-relaxed text-zinc-400 dark:border-zinc-800">
+              <p className="mt-4 border-t border-zinc-100 pt-4 text-xs leading-relaxed text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
                 {t.common.residentHint}
               </p>
             </div>
@@ -265,24 +272,20 @@ export default function HomePage() {
                 <MessageCircle className="h-3.5 w-3.5 text-emerald-400 dark:text-emerald-600" />
                 <span>{t.admin.sendWhatsAppInvite}</span>
               </a>
-              <p className="mt-4 border-t border-zinc-100 pt-4 text-[11px] leading-relaxed text-zinc-400 dark:border-zinc-800">
+              <p className="mt-4 border-t border-zinc-100 pt-4 text-xs leading-relaxed text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
                 {t.common.residentHint}
               </p>
             </div>
           ) : (
             <div className="ss-animate-fade-up rounded-xl border border-zinc-200/90 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-[#111113]">
-              <div className="text-center">
-                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
-                  <Lock className="h-4 w-4" />
-                </div>
-                <h1 className="mt-4 text-base font-semibold text-zinc-950 dark:text-zinc-100">
-                  {t.common.accessGateTitle}
-                </h1>
-                <p className="mt-1.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-                  {t.common.accessGateDesc}
-                </p>
-              </div>
-
+              {!kind ? <>
+                <h1 className="text-2xl font-semibold">{l.title}</h1>
+                <p className="mb-5 mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">{l.hint}</p>
+                <PropertyChoices locale={locale} choose={multi=>setKind(multi?"complex":"single")}/>
+              </> : <>
+                <button type="button" className="mb-3 text-sm font-medium underline" onClick={()=>setKind(null)}>{setupText(locale)[21]}</button>
+                <h1 className="text-xl font-semibold">{kind==="complex"?l.complex:l.building}</h1>
+                <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{l.approval}</p>
               <form onSubmit={handleRequestAccess} aria-busy={reqSubmitting} className="mt-5 space-y-3">
                 <div>
                   <label htmlFor="access-name" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
@@ -295,12 +298,12 @@ export default function HomePage() {
                     value={reqName}
                     onChange={(e) => setReqName(e.target.value)}
                     placeholder={t.settings.inviteNamePlaceholder}
-                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                   />
                 </div>
                 <div>
                   <label htmlFor="access-building" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                    {t.admin.grantBuildingLabel} *
+                    {setupText(locale)[kind==="complex"?7:8]} *
                   </label>
                   <input
                     id="access-building"
@@ -310,13 +313,13 @@ export default function HomePage() {
                     onInvalid={() => setBuildingInvalid(true)}
                     type="text"
                     required
-                    value={reqBuilding}
+                    maxLength={100} value={reqBuilding}
                     onChange={(e) => {
                       setReqBuilding(e.target.value);
                       if (e.target.value.trim()) setBuildingInvalid(false);
                     }}
-                    placeholder={t.onboarding.namePlaceholder}
-                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                    placeholder={kind==="complex"?"Résidence Al Amal":"Bâtiment A"}
+                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                   />
                   {buildingInvalid && (
                     <p id="access-building-error" role="alert" className="mt-1 text-sm text-red-700 dark:text-red-300">
@@ -324,7 +327,11 @@ export default function HomePage() {
                     </p>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                {kind==="complex"&&<label className="block text-sm font-medium">{setupText(locale)[10]} <bdi dir="ltr">(2–50)</bdi>
+                  <input type="number" min={2} max={50} required value={count} onChange={e=>setCount(e.target.value)}
+                    className="mt-1 block w-full rounded-lg border border-zinc-300 bg-transparent px-3 py-2 text-base dark:border-zinc-700"/>
+                </label>}
+                <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label htmlFor="access-city" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                       {t.settings.city}
@@ -333,23 +340,23 @@ export default function HomePage() {
                       id="access-city"
                       autoComplete="address-level2"
                       type="text"
-                      value={reqCity}
+                      maxLength={80} required value={reqCity}
                       onChange={(e) => setReqCity(e.target.value)}
-                      className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                      className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                     />
                   </div>
                   <div>
                     <label htmlFor="access-units" className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                      {t.admin.lotsCount}
+                      {l.units}
                     </label>
                     <input
                       id="access-units"
                       type="number"
                       min={1}
-                      max={500}
+                      max={500} required
                       value={reqUnits}
                       onChange={(e) => setReqUnits(Number(e.target.value))}
-                      className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 tabular-nums text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                      className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 tabular-nums text-base text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                     />
                   </div>
                 </div>
@@ -364,7 +371,7 @@ export default function HomePage() {
                     value={reqPhone}
                     onChange={(e) => setReqPhone(e.target.value)}
                     placeholder="06..."
-                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                   />
                 </div>
                 {requestFailed && (
@@ -378,8 +385,9 @@ export default function HomePage() {
                   {reqSubmitting ? t.common.loading : t.common.requestAccessBtn}
                 </button>
               </form>
+              </>}
 
-              <p className="mt-4 border-t border-zinc-100 pt-4 text-center text-[11px] leading-relaxed text-zinc-400 dark:border-zinc-800">
+              <p className="mt-4 border-t border-zinc-100 pt-4 text-center text-xs leading-relaxed text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
                 {t.common.residentHint}
               </p>
             </div>
@@ -395,12 +403,12 @@ export default function HomePage() {
   if (activeBuildingRole === "tenant") {
     return (
       <div className="min-h-screen flex flex-col justify-between bg-[#F6F6F4] p-4 text-zinc-950 dark:bg-[#09090B] dark:text-zinc-100">
-        <header className="mx-auto flex w-full max-w-5xl items-center justify-between py-2">
+        <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 py-2">
           <div className="flex items-center gap-2.5">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-xs font-bold text-white dark:bg-zinc-100 dark:text-zinc-950">
               S
             </div>
-            <span className="text-sm font-semibold tracking-tight">
+            <span className="text-sm font-semibold tracking-tight max-[420px]:hidden">
               {locale === "ar" ? APP_NAME_AR : APP_NAME}
             </span>
           </div>

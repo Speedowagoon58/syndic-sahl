@@ -112,6 +112,7 @@ export function mapAccessGrantRow(
     fullName: String(row.full_name ?? ""),
     buildingName: String(row.building_name ?? ""),
     city: String(row.city ?? ""),
+    requestedBuildings: Number(row.requested_buildings ?? 0),
     unitsEstimate: Number(row.units_estimate ?? 12),
     phone: String(row.phone ?? ""),
     status,
