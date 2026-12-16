@@ -18,6 +18,50 @@ export function getCurrentMonthKey(date: Date = new Date()): string {
   return `${year}-${month}`;
 }
 
+/** Local calendar day (YYYY-MM-DD). Avoids toISOString(), which shifts to UTC near midnight in Morocco. */
+export function getLocalDateKey(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Converts the payment day chosen by the syndic into the stored paidAt timestamp.
+ * Today keeps the exact current time; an earlier day is stored at local noon so it never
+ * slides to a neighbouring day when displayed. Invalid or future days fall back to now.
+ */
+export function paidAtFromDateKey(dateKey: string, now: Date = new Date()): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+  if (!match || dateKey >= getLocalDateKey(now)) return now.toISOString();
+  const chosen = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12);
+  if (Number.isNaN(chosen.getTime()) || getLocalDateKey(chosen) !== dateKey) {
+    return now.toISOString();
+  }
+  return chosen.toISOString();
+}
+
+/** Splits requested months into those still unpaid and those that already have a receipt. */
+export function splitMonthsByReceipt(
+  apartmentId: string,
+  monthKeys: string[],
+  payments: Payment[]
+): { toPay: string[]; alreadyPaid: string[] } {
+  const paid = new Set(
+    payments.filter((p) => p.apartmentId === apartmentId).map((p) => p.monthKey)
+  );
+  const unique = Array.from(new Set(monthKeys)).sort();
+  return {
+    toPay: unique.filter((m) => !paid.has(m)),
+    alreadyPaid: unique.filter((m) => paid.has(m)),
+  };
+}
+
+/** A month is overdue only once it has fully passed; the current and future months are merely due. */
+export function isMonthOverdue(monthKey: string, currentMonthKey: string = getCurrentMonthKey()): boolean {
+  return monthKey < currentMonthKey;
+}
+
 export function parseMonthKey(monthKey: string): { year: number; month: number } {
   const match = /^(\d{4})-(\d{2})$/.exec(monthKey);
   if (!match) {

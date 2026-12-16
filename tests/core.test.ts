@@ -7,8 +7,12 @@ import {
   formatDateTimeShort,
   generateReceiptNumber,
   getBillingCycleMonths,
+  getLocalDateKey,
   getPlanAccess,
+  isMonthOverdue,
   listMonthKeysBetween,
+  paidAtFromDateKey,
+  splitMonthsByReceipt,
   normalizeBillingCycle,
   shiftMonthKey,
   slugifyBuildingName,
@@ -709,5 +713,67 @@ describe("complex expense allocation in centimes", () => {
     assert.equal(allocate(1,"shares",weights),null);
     assert.equal(allocate(500,"units",[{id:"a",weight:0}]),null);
     for (const value of ["1.001","-1","1e3","NaN",""]) assert.equal(cents(value),0);
+  });
+});
+
+describe("syndic payment helpers", () => {
+  const receipt = (apartmentId: string, monthKey: string) => ({
+    id: `p-${apartmentId}-${monthKey}`,
+    buildingId: "b1",
+    apartmentId,
+    monthKey,
+    amount: 300,
+    method: "cash" as const,
+    receiptNumber: "REC-2026-0001",
+    note: "",
+    paidAt: "2026-12-01T10:00:00.000Z",
+  });
+
+  it("skips months that already have a receipt instead of failing the whole batch", () => {
+    const payments = [receipt("a1", "2026-12"), receipt("a2", "2026-11")];
+    const result = splitMonthsByReceipt("a1", ["2026-11", "2026-12", "2027-01", "2026-12"], payments);
+    assert.deepEqual(result.toPay, ["2026-11", "2027-01"]);
+    assert.deepEqual(result.alreadyPaid, ["2026-12"]);
+    assert.deepEqual(splitMonthsByReceipt("a1", ["2026-12"], payments).toPay, []);
+    assert.deepEqual(splitMonthsByReceipt("a3", [], payments), { toPay: [], alreadyPaid: [] });
+  });
+
+  it("uses the local calendar day rather than the UTC day", () => {
+    assert.equal(getLocalDateKey(new Date(2026, 0, 1, 0, 30)), "2026-01-01");
+    assert.equal(getLocalDateKey(new Date(2026, 11, 31, 23, 59)), "2026-12-31");
+  });
+
+  it("stores a back-dated payment at local noon and keeps today's exact time", () => {
+    const now = new Date(2026, 11, 16, 21, 5);
+    assert.equal(paidAtFromDateKey("2026-12-16", now), now.toISOString());
+    const earlier = new Date(paidAtFromDateKey("2026-12-10", now));
+    assert.equal(getLocalDateKey(earlier), "2026-12-10");
+    assert.equal(earlier.getHours(), 12);
+    // Future, malformed or impossible days never produce a receipt dated after today.
+    assert.equal(paidAtFromDateKey("2026-12-20", now), now.toISOString());
+    assert.equal(paidAtFromDateKey("16/12/2026", now), now.toISOString());
+    assert.equal(paidAtFromDateKey("2026-02-31", now), now.toISOString());
+    assert.equal(paidAtFromDateKey("", now), now.toISOString());
+  });
+
+  it("treats only fully passed months as overdue", () => {
+    assert.equal(isMonthOverdue("2026-11", "2026-12"), true);
+    assert.equal(isMonthOverdue("2026-12", "2026-12"), false);
+    assert.equal(isMonthOverdue("2027-01", "2026-12"), false);
+    assert.equal(isMonthOverdue("2025-12", "2026-01"), true);
+  });
+
+  it("has every new payment and expense label in all three languages", () => {
+    for (const locale of ["fr", "ar", "en"] as const) {
+      const t = translations[locale];
+      for (const value of [
+        t.payments.statusDue, t.payments.paidOnLabel, t.payments.alreadyPaidSkipped,
+        t.payments.nothingToPay, t.payments.semestrielLong, t.payments.monthsUnpaid,
+        t.payments.monthUnpaidSingular, t.expenses.filterThisMonth, t.expenses.filterAllTime,
+        t.expenses.allCategories, t.expenses.noExpensesFiltered, t.expenses.shownTotal,
+      ]) {
+        assert.ok(typeof value === "string" && value.trim().length > 0, `${locale} label missing`);
+      }
+    }
   });
 });

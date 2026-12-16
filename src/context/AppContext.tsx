@@ -16,6 +16,7 @@ import {
   generateReceiptNumber,
   getBuildingReferenceCode,
   getCurrentMonthKey,
+  getLocalDateKey,
   getPlanAccess,
   slugifyBuildingName,
   type PlanAccessInfo,
@@ -74,6 +75,15 @@ const EMPTY_BUILDING_FALLBACK: Building = {
 };
 
 const emptySubscribe = () => () => {};
+
+/** Accepts a caller-supplied receipt time only when it is a valid instant that is not in the future. */
+function resolvePaidAt(value: string | undefined): string {
+  const now = Date.now();
+  const parsed = value ? Date.parse(value) : Number.NaN;
+  return Number.isFinite(parsed) && parsed <= now
+    ? new Date(parsed).toISOString()
+    : new Date(now).toISOString();
+}
 
 function syncWorkspaceAction(
   action: string,
@@ -212,6 +222,8 @@ interface AppContextValue {
     amount: number;
     method: PaymentMethod;
     note: string;
+    /** ISO timestamp of when the money was received; defaults to now. */
+    paidAt?: string;
   }) => Promise<Payment | null>;
   recordPaymentsBatch: (input: {
     apartmentId: string;
@@ -219,6 +231,7 @@ interface AppContextValue {
     amountPerMonth: number;
     method: PaymentMethod;
     note: string;
+    paidAt?: string;
   }) => Promise<Payment[]>;
   cancelPayment: (paymentId: string) => boolean;
   addExpense: (input: {
@@ -1022,6 +1035,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       amount: number;
       method: PaymentMethod;
       note: string;
+      paidAt?: string;
     }): Promise<Payment | null> => {
       if (!guardWritable()) return null;
       const receiptNumber = generateReceiptNumber(data.payments, input.monthKey);
@@ -1034,7 +1048,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         method: input.method,
         receiptNumber,
         note: input.note.trim(),
-        paidAt: new Date().toISOString(),
+        paidAt: resolvePaidAt(input.paidAt),
       };
 
       if (!(await saveReceipts([newPayment], false))) return null;
@@ -1056,6 +1070,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       amountPerMonth: number;
       method: PaymentMethod;
       note: string;
+      paidAt?: string;
     }): Promise<Payment[]> => {
       if (!guardWritable()) return [];
       const uniqueMonths = Array.from(new Set(input.monthKeys)).sort();
@@ -1063,7 +1078,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       const created: Payment[] = [];
       let virtualList = [...data.payments];
-      const nowIso = new Date().toISOString();
+      const nowIso = resolvePaidAt(input.paidAt);
 
       for (const mk of uniqueMonths) {
         const receiptNumber = generateReceiptNumber(virtualList, mk);
@@ -1133,7 +1148,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         buildingId: activeBuilding.id,
         category: input.category,
         amount: Math.max(1, Number(input.amount) || 0),
-        expenseDate: input.expenseDate || new Date().toISOString().slice(0, 10),
+        expenseDate: input.expenseDate || getLocalDateKey(),
         description: input.description.trim() || t.expenses.categories[input.category],
         receiptPhotoUrl: input.receiptPhotoUrl,
         createdAt: new Date().toISOString(),

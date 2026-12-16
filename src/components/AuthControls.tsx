@@ -47,7 +47,7 @@ function ClerkAuthControlsInner({
         className={
           variant === "sidebar"
             ? "h-9 w-full rounded-lg border border-zinc-200/70 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900"
-            : "h-7 w-24 rounded-lg border border-zinc-200/70 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900"
+            : "h-7 w-9 rounded-lg border sm:w-24 border-zinc-200/70 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900"
         }
       />
     );
@@ -90,10 +90,11 @@ function ClerkAuthControlsInner({
     return (
       <Link
         href="/sign-in"
+        aria-label={isAr ? "دخول Google" : locale === "en" ? "Sign in" : "Connexion"}
         className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
       >
         <GoogleGlyph />
-        <span>{isAr ? "دخول Google" : locale === "en" ? "Sign in" : "Connexion"}</span>
+        <span className="hidden sm:inline">{isAr ? "دخول Google" : locale === "en" ? "Sign in" : "Connexion"}</span>
       </Link>
     );
   }
@@ -125,6 +126,7 @@ export function AuthControls({
     return (
       <Link
         href="/sign-in"
+        aria-label={isAr ? "دخول" : locale === "en" ? "Sign in" : "Connexion"}
         className={
           variant === "sidebar"
             ? "flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
@@ -132,7 +134,9 @@ export function AuthControls({
         }
       >
         <LogIn className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
-        <span>{isAr ? "دخول" : locale === "en" ? "Sign in" : "Connexion"}</span>
+        <span className={variant === "header" ? "hidden sm:inline" : undefined}>
+          {isAr ? "دخول" : locale === "en" ? "Sign in" : "Connexion"}
+        </span>
       </Link>
     );
   }

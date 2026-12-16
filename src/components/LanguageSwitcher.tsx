@@ -9,13 +9,36 @@ const options = [
   ["en", "EN", "English"],
 ] as const satisfies readonly (readonly [Locale, string, string])[];
 
-export function LanguageSwitcher({ className = "" }: { className?: string }) {
+export function LanguageSwitcher({
+  className = "",
+  compact = false,
+}: {
+  className?: string;
+  /** On phones, collapse the three buttons into one select so the header never overflows. */
+  compact?: boolean;
+}) {
   const { locale, setLocale } = useApp();
+  const groupLabel = { fr: "Langue", ar: "اللغة", en: "Language" }[locale];
   return (
+    <>
+      {compact && (
+        <select
+          aria-label={groupLabel}
+          value={locale}
+          onChange={(e) => setLocale(e.target.value as Locale)}
+          className={`shrink-0 rounded-md border border-zinc-200 bg-white px-1.5 py-1 text-xs font-medium text-zinc-700 sm:hidden dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 ${className}`}
+        >
+          {options.map(([code, shortLabel]) => (
+            <option key={code} value={code} lang={code}>
+              {shortLabel}
+            </option>
+          ))}
+        </select>
+      )}
     <div
       role="group"
-      aria-label={{ fr: "Langue", ar: "اللغة", en: "Language" }[locale]}
-      className={`inline-flex shrink-0 items-center rounded-md border border-zinc-200 bg-white p-0.5 text-xs font-medium dark:border-zinc-700 dark:bg-zinc-900 ${className}`}
+      aria-label={groupLabel}
+      className={`${compact ? "hidden sm:inline-flex" : "inline-flex"} shrink-0 items-center rounded-md border border-zinc-200 bg-white p-0.5 text-xs font-medium dark:border-zinc-700 dark:bg-zinc-900 ${className}`}
     >
       {options.map(([code, shortLabel, label]) => (
         <button
@@ -31,5 +54,6 @@ export function LanguageSwitcher({ className = "" }: { className?: string }) {
         </button>
       ))}
     </div>
+    </>
   );
 }

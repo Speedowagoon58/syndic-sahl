@@ -6,6 +6,7 @@ import {X} from "lucide-react";
 import {useApp} from "@/context/AppContext";
 import {monthly, numberOf, unitCount, unitsFor, type Block} from "@/lib/quick-start";
 import {useSetup} from "@/lib/use-setup";
+import {formatMAD} from "@/lib/calculations";
 
 const input="mt-1 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base font-normal dark:border-zinc-700 dark:bg-zinc-950";
 type Props={open:boolean;onClose:()=>void};
@@ -84,10 +85,10 @@ function Wizard({onClose,inline=false}:Pick<Props,"onClose"> & {inline?:boolean}
         {step===3&&<>
           <p className="font-semibold">{w.name} · {w.city}</p>
           {w.blocks.map(b=><div key={b.name} className="border-b border-zinc-200 pb-3 text-sm dark:border-zinc-700">
-            <strong>{b.name}</strong> · {unitCount(b)} {t[25]} · {monthly(b).toFixed(2)} MAD
+            <strong>{b.name}</strong> · {unitCount(b)} {t[25]} · {formatMAD(monthly(b),locale)}
             <div>{t[15]} · {b.balance}</div>
           </div>)}
-          <p className="rounded-xl bg-emerald-50 p-4 font-semibold text-emerald-900">{w.units} {t[25]} · {t[26]} · {w.total} MAD</p>
+          <p className="rounded-xl bg-emerald-50 p-4 font-semibold text-emerald-900">{w.units} {t[25]} · {t[26]} · {formatMAD(Number(w.total),locale)}</p>
           {w.multi&&<p className="text-sm">{t[33]}</p>}
         </>}
       </div>

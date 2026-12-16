@@ -17,6 +17,8 @@ import {
   computeAllTimeCategoryTotals,
   formatDateShort,
   formatMAD,
+  formatMonthLabel,
+  getLocalDateKey,
 } from "@/lib/calculations";
 import { exportExpensesCsv } from "@/lib/export-csv";
 import { compressImageToDataUrl } from "@/lib/image";
@@ -55,9 +57,9 @@ export function ExpensesTab() {
   const [showModal, setShowModal] = useState(false);
   const [category, setCategory] = useState<ExpenseCategory>("eau_electricite");
   const [amount, setAmount] = useState<string>("");
-  const [expenseDate, setExpenseDate] = useState<string>(() =>
-    new Date().toISOString().slice(0, 10)
-  );
+  const [expenseDate, setExpenseDate] = useState<string>(() => getLocalDateKey());
+  const [period, setPeriod] = useState<"month" | "all">("all");
+  const [categoryFilter, setCategoryFilter] = useState<ExpenseCategory | "all">("all");
   const [description, setDescription] = useState("");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<{
@@ -91,6 +93,21 @@ export function ExpensesTab() {
         .reduce((sum, e) => sum + e.amount, 0),
     [buildingExpenses, selectedMonthKey]
   );
+
+  const visibleExpenses = useMemo(
+    () =>
+      buildingExpenses.filter(
+        (e) =>
+          (period === "all" || e.expenseDate.startsWith(selectedMonthKey)) &&
+          (categoryFilter === "all" || e.category === categoryFilter)
+      ),
+    [buildingExpenses, period, categoryFilter, selectedMonthKey]
+  );
+  const visibleTotal = useMemo(
+    () => visibleExpenses.reduce((sum, e) => sum + e.amount, 0),
+    [visibleExpenses]
+  );
+  const isFiltered = period !== "all" || categoryFilter !== "all";
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -229,9 +246,59 @@ export function ExpensesTab() {
 
       {/* Expense Ledger Table */}
       <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
-        {buildingExpenses.length === 0 ? (
+        {buildingExpenses.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200/80 bg-zinc-50/50 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900/50">
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                role="group"
+                aria-label={t.expenses.colDate}
+                className="inline-flex items-center rounded-lg border border-zinc-200/80 bg-zinc-100/80 p-0.5 dark:border-zinc-800 dark:bg-zinc-900"
+              >
+                {(
+                  [
+                    ["month", `${t.expenses.filterThisMonth} · ${formatMonthLabel(selectedMonthKey, locale)}`],
+                    ["all", t.expenses.filterAllTime],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={period === id}
+                    onClick={() => setPeriod(id)}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                      period === id
+                        ? "bg-white text-zinc-950 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
+                        : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <select
+                aria-label={t.expenses.categoryLabel}
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value as ExpenseCategory | "all")}
+                className="rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs text-zinc-800 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              >
+                <option value="all">{t.expenses.allCategories}</option>
+                {CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {t.expenses.categories[cat]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {isFiltered && (
+              <p data-testid="expenses-shown-total" className="tabular-nums text-xs text-zinc-500 dark:text-zinc-400">
+                {t.expenses.shownTotal} : <span className="font-semibold text-zinc-900 dark:text-zinc-100">{formatMAD(visibleTotal, locale)}</span> · {visibleExpenses.length}
+              </p>
+            )}
+          </div>
+        )}
+        {visibleExpenses.length === 0 ? (
           <div className="p-12 text-center text-xs text-zinc-400 dark:text-zinc-500">
-            {t.expenses.noExpenses}
+            {buildingExpenses.length === 0 ? t.expenses.noExpenses : t.expenses.noExpensesFiltered}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -251,7 +318,7 @@ export function ExpensesTab() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 text-sm dark:divide-zinc-800/80">
-                {buildingExpenses.map((exp) => (
+                {visibleExpenses.map((exp) => (
                   <tr
                     key={exp.id}
                     className="transition-colors hover:bg-zinc-50/80 dark:hover:bg-zinc-900/50"
