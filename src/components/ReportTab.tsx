@@ -90,7 +90,9 @@ export function ReportTab() {
         );
         return { apt, ...arr };
       })
-      .filter((r) => r.unpaidMonths.length > 0);
+      .filter((r) => r.unpaidMonths.length > 0)
+      // Largest debts first so the syndic knows whom to follow up with.
+      .sort((a, b) => b.totalOwed - a.totalOwed || a.apt.sortOrder - b.apt.sortOrder);
   }, [
     buildingApartments,
     buildingPayments,

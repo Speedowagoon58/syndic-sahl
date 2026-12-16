@@ -1,6 +1,7 @@
 import {
   computeApartmentArrears,
   formatDateShort,
+  getLocalDateKey,
   formatMonthLabel,
   normalizeBillingCycle,
 } from "./calculations";
@@ -211,7 +212,7 @@ export function exportPaymentsCsv(
   locale: Locale
 ): void {
   const csv = buildPaymentsCsv(apartments, payments, locale);
-  const dateTag = new Date().toISOString().slice(0, 10);
+  const dateTag = getLocalDateKey();
   triggerDownload(
     `${slugFilePart(building)}-paiements-${dateTag}.csv`,
     csv,
@@ -233,7 +234,7 @@ export function exportArrearsCsv(
     upToMonthKey,
     locale
   );
-  const dateTag = new Date().toISOString().slice(0, 10);
+  const dateTag = getLocalDateKey();
   triggerDownload(
     `${slugFilePart(building)}-impayes-${dateTag}.csv`,
     csv,
@@ -247,7 +248,7 @@ export function exportExpensesCsv(
   locale: Locale
 ): void {
   const csv = buildExpensesCsv(expenses, locale);
-  const dateTag = new Date().toISOString().slice(0, 10);
+  const dateTag = getLocalDateKey();
   triggerDownload(
     `${slugFilePart(building)}-depenses-${dateTag}.csv`,
     csv,
@@ -263,7 +264,7 @@ export function exportBuildingBackupJson(params: {
   announcements: BuildingAnnouncement[];
   tickets: MaintenanceTicket[];
 }): void {
-  const dateTag = new Date().toISOString().slice(0, 10);
+  const dateTag = getLocalDateKey();
   const payload = {
     exportedAt: new Date().toISOString(),
     app: "SyndicSahl",

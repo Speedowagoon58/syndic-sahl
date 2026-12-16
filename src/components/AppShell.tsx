@@ -286,18 +286,18 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col lg:ps-64 min-w-0">
         {/* Top bar */}
-        <header className="no-print sticky top-0 z-20 flex h-14 items-center justify-between border-b border-zinc-200/80 bg-white/90 px-4 backdrop-blur-md dark:border-zinc-800 dark:bg-[#111113]/90 sm:px-8">
-          <div className="flex items-center gap-3 min-w-0">
-            {/* Mobile brand + switcher */}
-            <div className="flex items-center gap-2 lg:hidden">
-              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-white text-xs font-bold dark:bg-zinc-100 dark:text-zinc-950">
+        <header className="no-print sticky top-0 z-20 flex min-h-14 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b py-2 sm:h-14 sm:flex-nowrap sm:py-0 border-zinc-200/80 bg-white/90 px-4 backdrop-blur-md dark:border-zinc-800 dark:bg-[#111113]/90 sm:px-8">
+          <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
+            {/* Mobile brand + switcher (shrinks and truncates instead of sliding under the actions) */}
+            <div className="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-white text-xs font-bold dark:bg-zinc-100 dark:text-zinc-950">
                 S
               </div>
               <select
                 aria-label={t.header.switchBuilding}
                 value={activeBuilding.id}
                 onChange={(e) => setActiveBuildingId(e.target.value)}
-                className="max-w-40 truncate rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs font-semibold text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                className="min-w-0 max-w-48 flex-1 truncate rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs font-semibold text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
               >
                 {data.buildings.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -309,8 +309,9 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
                 <button
                   type="button"
                   onClick={onOpenOnboarding}
-                  className="rounded-md border border-zinc-200 p-1 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
+                  className="shrink-0 rounded-md border border-zinc-200 p-1 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
                   title={setupText(locale)[0]}
+                  aria-label={setupText(locale)[0]}
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
@@ -332,7 +333,7 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             {planAccess.mode === "expired" && (
               <button
                 type="button"
@@ -346,6 +347,7 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
             <button
               type="button"
               onClick={handleCopyPortalLink}
+              aria-label={t.header.shareLink}
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               <Link2 className="h-3.5 w-3.5 text-zinc-400" />
@@ -355,6 +357,7 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
             {(isFounder || !cloudConnected) && (
               <Link
                 href="/admin"
+                aria-label={t.header.adminLink}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-900 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-2xs hover:bg-zinc-800 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
@@ -365,7 +368,8 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
             <Link
               href={`/r/${activeBuilding.shareSlug}`}
               target="_blank"
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              aria-label={t.settings.openPortal}
+              className="hidden items-center gap-1 sm:inline-flex rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               <span className="hidden sm:inline">{t.settings.openPortal}</span>
               <ArrowUpRight className="h-3.5 w-3.5 text-zinc-400" />
@@ -389,7 +393,7 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
               )}
             </button>
 
-            <LanguageSwitcher className="lg:hidden" />
+            <LanguageSwitcher compact className="lg:hidden" />
           </div>
         </header>
 

@@ -41,7 +41,8 @@ for(const [lang,multi,limit] of [["en",true,4],["ar",false,1],["fr",true,1]]){
    await form.locator("fieldset").last().locator("input").nth(2).fill("250");
  }
  await submit();
- assert.ok((await form.innerText()).includes(multi?"5200.00":"2400.00"));
+ // Review totals use the app's money format (FR "5 200 MAD", EN "5,200 MAD", AR "5 200 درهم").
+ assert.match(await form.innerText(),multi?/5[\s\u202f\u00a0,.]?200\s?(MAD|درهم)/:/2[\s\u202f\u00a0,.]?400\s?(MAD|درهم)/);
  await submit();
  await form.locator('[role="alert"]').waitFor();
  assert.equal(payload.action,"create_property");
