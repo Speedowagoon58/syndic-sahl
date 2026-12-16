@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Building2, Clock, Lock, MessageCircle, Moon, Plus, ShieldAlert, Sun } from "lucide-react";
+import { ArrowRight, Building2, Clock, Lock, MessageCircle, Moon, ShieldAlert, Sun } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ComplexOverview } from "@/components/Complex";
@@ -11,7 +11,7 @@ import { AuthControls } from "@/components/AuthControls";
 import { CommunityTab } from "@/components/CommunityTab";
 import { ExpensesTab } from "@/components/ExpensesTab";
 import { LoadingScreen } from "@/components/LoadingScreen";
-import { OnboardingModal } from "@/components/OnboardingModal";
+import { FirstSetup, OnboardingModal } from "@/components/OnboardingModal";
 import { PaymentsTab } from "@/components/PaymentsTab";
 import { ReportTab } from "@/components/ReportTab";
 import { SettingsTab } from "@/components/SettingsTab";
@@ -223,20 +223,7 @@ export default function HomePage() {
                     : locale === "en" ? "Free lifetime access • VIP" : "Accès gratuit à vie • VIP"
                   : `${t.common.accessApprovedBadge} • ${trialDaysLabel} ${t.banners.trialDaysLeft}`}
               </span>
-              <h1 className="mt-3 text-base font-semibold text-zinc-950 dark:text-zinc-100">
-                {t.common.noBuildingsTitle}
-              </h1>
-              <p className="mt-2 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-                {t.common.noBuildingsDesc}
-              </p>
-              <button
-                type="button"
-                onClick={() => setOnboardingOpen(true)}
-                className="mt-6 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>{t.common.createFirstBuildingBtn}</span>
-              </button>
+              <div className="mt-4 text-start"><FirstSetup /></div>
             </div>
           ) : accessGrant?.status === "revoked" ? (
             <div className="rounded-xl border border-zinc-200/90 bg-white p-6 text-center shadow-xs dark:border-zinc-800 dark:bg-[#111113]">
@@ -400,10 +387,7 @@ export default function HomePage() {
         </main>
         <div />
 
-        <OnboardingModal
-          open={onboardingOpen}
-          onClose={() => setOnboardingOpen(false)}
-        />
+
       </div>
     );
   }

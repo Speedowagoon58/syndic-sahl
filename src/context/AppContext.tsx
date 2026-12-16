@@ -636,7 +636,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         "syndic"
       );
 
-      if (typeof window !== "undefined") {
+      if (cloudConnected && typeof window !== "undefined") {
         fetch("/api/workspace", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -684,7 +684,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       showToast(t.common.saved);
       return newBuilding;
     },
-    [appendAuditEntry, data.buildings, handleSyncError, refreshWorkspace, showToast, t.common.accessGateTitle, t.common.saved]
+    [appendAuditEntry, cloudConnected, data.buildings, handleSyncError, refreshWorkspace, showToast, t.common.accessGateTitle, t.common.saved]
   );
 
   const requestPlatformAccess = useCallback(

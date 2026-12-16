@@ -1,3 +1,4 @@
+import { createProperty } from "@/lib/create-property";
 import { insertReceipts, validReceipt } from "@/lib/receipt-write";
 import { postComplex } from "@/lib/post-complex";
 import { NextResponse } from "next/server";
@@ -37,6 +38,7 @@ import type {
 } from "@/lib/types";
 
 const ALLOWED_ACTIONS = new Set([
+  "create_property",
   "create_building",
   "update_building",
   "add_apartments",
@@ -639,6 +641,10 @@ export async function POST(request: Request) {
     if (action === "post_complex") {
       if (!identity) return forbidden();
       return await postComplex(sql, identity, checkWritable, payload);
+    }
+    if (action === "create_property") {
+      if (!identity) return forbidden();
+      return await createProperty(sql, identity, isFounderIdentity(identity), await getIdentityAccessGrant(sql, identity), payload);
     }
     if (action === "create_building") {
       const b = payload.building as Building | undefined;

@@ -16,6 +16,7 @@ import {
   Sun,
   Wallet,
 } from "lucide-react";
+import { setupText } from "@/lib/use-setup";
 import { useApp } from "@/context/AppContext";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { AuthControls } from "@/components/AuthControls";
@@ -141,7 +142,7 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
               className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-zinc-300 bg-transparent px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:border-zinc-400 hover:bg-zinc-100/60 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100 transition-colors"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>{t.header.newBuilding}</span>
+              <span>{setupText(locale)[0]}</span>
             </button>
           )}
         </div>
@@ -309,7 +310,7 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
                   type="button"
                   onClick={onOpenOnboarding}
                   className="rounded-md border border-zinc-200 p-1 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
-                  title={t.header.newBuilding}
+                  title={setupText(locale)[0]}
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
