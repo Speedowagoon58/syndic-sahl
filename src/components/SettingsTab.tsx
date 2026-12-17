@@ -22,6 +22,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { ComplexField } from "./Complex";
+import { ComplexMembership } from "@/components/ComplexMembership";
 import { useApp } from "@/context/AppContext";
 import {
   computeBuildingSummary,
@@ -1290,6 +1291,8 @@ export function SettingsTab() {
           </div>
         </div>
       )}
+
+      {activeBuildingRole === "syndic" && <ComplexMembership onCleared={() => setComplexName("")} />}
 
       {activeBuildingRole === "syndic" && (
         <div className="rounded-xl border border-red-200/80 bg-red-50/40 p-5 dark:border-red-900/40 dark:bg-[#111113]">

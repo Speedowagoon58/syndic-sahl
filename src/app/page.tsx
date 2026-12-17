@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Building2, Clock, Lock, MessageCircle, Moon, ShieldAlert, Sun } from "lucide-react";
+import { ArrowRight, Building2, Clock, Home, Lock, MessageCircle, Moon, ShieldAlert, Sun } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ComplexOverview } from "@/components/Complex";
@@ -12,7 +12,8 @@ import { CommunityTab } from "@/components/CommunityTab";
 import { ExpensesTab } from "@/components/ExpensesTab";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import {PropertyChoices} from "@/components/PropertyChoices";
-import {signup} from "@/lib/signup";
+import {ResidentHelp} from "@/components/ResidentHelp";
+import {resident, signup} from "@/lib/signup";
 import {setupText} from "@/lib/use-setup";
 import { FirstSetup, OnboardingModal } from "@/components/OnboardingModal";
 import { PaymentsTab } from "@/components/PaymentsTab";
@@ -49,7 +50,7 @@ export default function HomePage() {
   } = useApp();
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [reqName, setReqName] = useState("");
-  const [kind,setKind]=useState<"single"|"complex"|null>(null);
+  const [kind,setKind]=useState<"single"|"complex"|"resident"|null>(null);
   const [count,setCount]=useState("");
   const l=signup[locale];
   const [reqBuilding, setReqBuilding] = useState("");
@@ -287,7 +288,13 @@ export default function HomePage() {
                 <h1 className="text-2xl font-semibold">{l.title}</h1>
                 <p className="mb-5 mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">{l.hint}</p>
                 <PropertyChoices locale={locale} choose={multi=>setKind(multi?"complex":"single")}/>
-              </> : <>
+                <button type="button" onClick={()=>setKind("resident")}
+                  className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-dashed border-zinc-300 p-4 text-start transition-colors hover:border-emerald-600 focus-visible:outline-emerald-600 dark:border-zinc-700">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><Home size={22}/></span>
+                  <span className="min-w-0 flex-1"><strong className="text-base">{resident[locale].choose}</strong>
+                    <span className="mt-1 block text-sm leading-5 text-zinc-600 dark:text-zinc-400">{resident[locale].chooseHint}</span></span>
+                </button>
+              </> : kind==="resident" ? <ResidentHelp locale={locale} onBack={()=>setKind(null)}/> : <>
                 <button type="button" className="mb-3 text-sm font-medium underline" onClick={()=>setKind(null)}>{setupText(locale)[21]}</button>
                 <h1 className="text-xl font-semibold">{kind==="complex"?l.complex:l.building}</h1>
                 <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{l.approval}</p>
