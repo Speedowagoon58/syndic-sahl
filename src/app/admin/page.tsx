@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, Copy, Eye, KeyRound, Lock, MessageCircle, Moon, Plus, ShieldAlert, Sun, X } from "lucide-react";
+import { ArrowLeft, Check, Eye, KeyRound, Lock, Moon, Plus, ShieldAlert, Sun, X } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
 import { useApp } from "@/context/AppContext";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -15,7 +15,6 @@ import {
   getBuildingReferenceCode,
   getPlanAccess,
 } from "@/lib/calculations";
-import { buildFounderAccessInviteMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
 import { ReceiptLightbox } from "@/components/ReceiptLightbox";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import type { Building, PlatformAccessGrant, SubscriptionRequest } from "@/lib/types";
@@ -147,7 +146,6 @@ function AdminDashboardContent() {
     isFounder,
     data,
     locale,
-    whatsappLang,
     theme,
     toggleTheme,
     t,
@@ -181,6 +179,7 @@ function AdminDashboardContent() {
   const [directoryBusy, setDirectoryBusy] = useState(false);
   const [directoryError, setDirectoryError] = useState(false);
   const [selectedSyndic, setSelectedSyndic] = useState<DirectoryAccount | null>(null);
+  const [adminReload, setAdminReload] = useState(0);
   const [pendingLifetime, setPendingLifetime] = useState<{ buildingId: string; userId: string | null; months?: 6 | 12 } | null>(null);
   const [lifetimeBusy, setLifetimeBusy] = useState(false);
   const directoryLabel = (fr: string, ar: string, en: string) => ({ fr, ar, en })[locale];
@@ -271,7 +270,7 @@ function AdminDashboardContent() {
     return () => {
       active = false;
     };
-  }, [cloudConnected, hydrated, isFounder]);
+  }, [cloudConnected, hydrated, isFounder, adminReload]);
 
   if (!hydrated) {
     return (
@@ -481,10 +480,11 @@ function AdminDashboardContent() {
             phone: grantPhone.trim(),
             trialDays: grantTrialDays,
             maxBuildings: grantMaxBuildings,
+            userId: selectedSyndic?.id ?? "",
           },
         }),
       });
-      const json = (await res.json()) as { ok?: boolean; grant?: PlatformAccessGrant };
+      const json = (await res.json()) as { ok?: boolean; grant?: PlatformAccessGrant; updatedBuildings?: number };
       if (res.ok && json.ok && json.grant) {
         setAccessGrants((prev) => {
           const filtered = prev.filter((g) => g.id !== json.grant!.id);
@@ -495,7 +495,8 @@ function AdminDashboardContent() {
         setGrantName("");
         setGrantBuilding("");
         setGrantPhone("");
-        showToast(t.common.saved);
+        setAdminReload((n) => n + 1);
+        showToast(grantDoneText(json.updatedBuildings ?? 0));
       } else {
         showToast(t.common.syncErrorToast);
       }
@@ -521,12 +522,13 @@ function AdminDashboardContent() {
           payload: { grantId, status, trialDays, maxBuildings },
         }),
       });
-      const json = (await res.json()) as { ok?: boolean; grant?: PlatformAccessGrant };
+      const json = (await res.json()) as { ok?: boolean; grant?: PlatformAccessGrant; updatedBuildings?: number };
       if (res.ok && json.ok && json.grant) {
         setAccessGrants((prev) =>
           prev.map((g) => (g.id === grantId ? json.grant! : g))
         );
-        showToast(t.common.saved);
+        setAdminReload((n) => n + 1);
+        showToast(status === "approved" ? grantDoneText(json.updatedBuildings ?? 0) : t.common.saved);
       } else {
         showToast(t.common.syncErrorToast);
       }
@@ -535,14 +537,10 @@ function AdminDashboardContent() {
     }
   };
 
-  const getActivateUrl = (token: string) =>
-    typeof window !== "undefined" ? `${window.location.origin}/activate/${token}` : `/activate/${token}`;
-
-  const handleCopyActivateLink = (token: string) => {
-    if (typeof window === "undefined") return;
-    navigator.clipboard?.writeText(getActivateUrl(token));
-    showToast(t.admin.activateLinkCopied);
-  };
+  const grantDoneText = (n: number) =>
+    n > 0
+      ? directoryLabel(`Accès accordé · ${n} immeuble(s) mis à jour`, `تم منح الوصول · تحديث ${n} عمارة`, `Access granted · ${n} building(s) updated`)
+      : directoryLabel("Accès accordé · actif dès sa connexion avec cet e-mail", "تم منح الوصول · يسري عند تسجيل دخوله بهذا البريد", "Access granted · active as soon as they sign in with this email");
 
   const pendingGrants = accessGrants.filter((g) => g.status === "pending");
   const managedGrants = accessGrants.filter((g) => g.status !== "pending");
@@ -636,9 +634,6 @@ function AdminDashboardContent() {
             <p className="mt-1 text-xs text-zinc-500">
               {directoryLabel("Sélectionnez un compte pour gérer son accès ou les abonnements de ses immeubles.", "اختر حسابًا لإدارة وصوله أو اشتراكات عماراته.", "Select an account to manage its access or its buildings’ subscriptions.")}
             </p>
-            <Link href={"/admin/demo?lang=" + locale} className="mt-2 inline-flex text-xs font-semibold underline underline-offset-2">
-              {directoryLabel("Tester avec des profils fictifs", "اختبر باستخدام حسابات تجريبية", "Try with dummy profiles")}
-            </Link>
             <form onSubmit={(event) => { event.preventDefault(); void searchSyndics(directoryQuery); }} className="mt-3 flex flex-wrap gap-2">
               <input type="search" maxLength={120} aria-label={directoryLabel("Nom ou e-mail", "الاسم أو البريد الإلكتروني", "Name or email")}
                 placeholder={directoryLabel("Nom ou e-mail", "الاسم أو البريد الإلكتروني", "Name or email")}
@@ -879,19 +874,6 @@ function AdminDashboardContent() {
             ) : (
               <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
                 {managedGrants.map((g) => {
-                  const activateUrl = g.accessToken ? getActivateUrl(g.accessToken) : "";
-                  const waHref = activateUrl
-                    ? buildWhatsAppUrl(
-                        g.phone,
-                        buildFounderAccessInviteMessage({
-                          lang: whatsappLang,
-                          fullName: g.fullName,
-                          buildingName: g.buildingName,
-                          trialDays: g.trialDays,
-                          activateUrl,
-                        })
-                      )
-                    : "";
 
                   return (
                     <div
@@ -927,27 +909,6 @@ function AdminDashboardContent() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {g.status === "approved" && g.accessToken && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleCopyActivateLink(g.accessToken)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                            >
-                              <Copy className="h-3 w-3" />
-                              <span>{t.admin.copyActivateLink}</span>
-                            </button>
-                            <a
-                              href={waHref}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-emerald-400"
-                            >
-                              <MessageCircle className="h-3 w-3" />
-                              <span>{t.admin.sendWhatsAppInvite}</span>
-                            </a>
-                          </>
-                        )}
                         {g.status === "approved" ? (
                           <button
                             type="button"
