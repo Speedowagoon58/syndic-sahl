@@ -286,10 +286,10 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col lg:ps-64 min-w-0">
         {/* Top bar */}
-        <header className="no-print sticky top-0 z-20 flex h-14 items-center justify-between border-b border-zinc-200/80 bg-white/90 px-4 backdrop-blur-md dark:border-zinc-800 dark:bg-[#111113]/90 sm:px-8">
-          <div className="flex items-center gap-3 min-w-0">
-            {/* Mobile brand + switcher */}
-            <div className="flex items-center gap-2 lg:hidden">
+        <header className="no-print sticky top-0 z-20 flex flex-col gap-2 border-b border-zinc-200/80 bg-white/90 px-4 py-2 backdrop-blur-md dark:border-zinc-800 dark:bg-[#111113]/90 sm:px-8 lg:h-14 lg:flex-row lg:items-center lg:justify-between lg:gap-3 lg:py-0">
+          <div className="flex w-full min-w-0 items-center gap-3 lg:w-auto">
+            {/* Mobile row 1: brand, building switcher, add, account */}
+            <div className="flex w-full min-w-0 items-center gap-2 lg:hidden">
               <div className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-white text-xs font-bold dark:bg-zinc-100 dark:text-zinc-950">
                 S
               </div>
@@ -297,11 +297,12 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
                 aria-label={t.header.switchBuilding}
                 value={activeBuilding.id}
                 onChange={(e) => setActiveBuildingId(e.target.value)}
-                className="max-w-40 truncate rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs font-semibold text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                dir="auto"
+                className="h-9 min-w-0 flex-1 truncate rounded-lg border border-zinc-200 bg-zinc-50 px-2 text-sm font-semibold text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
               >
                 {data.buildings.map((b) => (
                   <option key={b.id} value={b.id}>
-                    {[b.complexName, b.name].filter(Boolean).join(" / ")}
+                    {b.complexName ? `${b.name} · ${b.complexName}` : b.name}
                   </option>
                 ))}
               </select>
@@ -309,12 +310,16 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
                 <button
                   type="button"
                   onClick={onOpenOnboarding}
-                  className="rounded-md border border-zinc-200 p-1 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
                   title={setupText(locale)[0]}
+                  aria-label={setupText(locale)[0]}
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-4 w-4" />
                 </button>
               )}
+              <div className="shrink-0">
+                <AuthControls variant="header" />
+              </div>
             </div>
 
             {/* Desktop breadcrumb title + role badge */}
@@ -332,7 +337,8 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Mobile row 2 / desktop right side: actions, then theme and language */}
+          <div className="flex w-full items-center gap-2 lg:w-auto">
             {planAccess.mode === "expired" && (
               <button
                 type="button"
@@ -346,7 +352,8 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
             <button
               type="button"
               onClick={handleCopyPortalLink}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              aria-label={t.header.shareLink}
+              className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg lg:h-auto lg:min-w-0 border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               <Link2 className="h-3.5 w-3.5 text-zinc-400" />
               <span className="hidden sm:inline">{t.header.shareLink}</span>
@@ -355,7 +362,8 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
             {(isFounder || !cloudConnected) && (
               <Link
                 href="/admin"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-900 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-2xs hover:bg-zinc-800 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                aria-label={t.header.adminLink}
+                className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg lg:h-auto lg:min-w-0 border border-zinc-900 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-2xs hover:bg-zinc-800 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t.header.adminLink}</span>
@@ -365,31 +373,28 @@ export function AppShell({ children, onOpenOnboarding }: AppShellProps) {
             <Link
               href={`/r/${activeBuilding.shareSlug}`}
               target="_blank"
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              aria-label={t.settings.openPortal}
+              className="inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-lg lg:h-auto lg:min-w-0 border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               <span className="hidden sm:inline">{t.settings.openPortal}</span>
               <ArrowUpRight className="h-3.5 w-3.5 text-zinc-400" />
             </Link>
 
-            {/* Mobile auth, dark mode & language toggles */}
-            <div className="lg:hidden">
-              <AuthControls variant="header" />
-            </div>
-
+            {/* Mobile dark mode & language, pushed to the end of row 2 */}
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={theme === "dark" ? t.header.lightMode : t.header.darkMode}
-              className="rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 lg:hidden"
+              className="ms-auto inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 lg:hidden"
             >
               {theme === "dark" ? (
-                <Sun className="h-3.5 w-3.5" />
+                <Sun className="h-4 w-4" />
               ) : (
-                <Moon className="h-3.5 w-3.5" />
+                <Moon className="h-4 w-4" />
               )}
             </button>
 
-            <LanguageSwitcher className="lg:hidden" />
+            <LanguageSwitcher className="lg:hidden [&>button]:py-2" />
           </div>
         </header>
 
