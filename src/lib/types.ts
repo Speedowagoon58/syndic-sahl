@@ -15,7 +15,7 @@ export type PlanDuration = "semi_annual" | "annual";
 export type SubscriptionChannel = "virement" | "cashplus";
 export type SubscriptionRequestStatus = "pending" | "approved" | "rejected";
 export type MemberRole = "syndic" | "assistant" | "tenant";
-export type MemberStatus = "invited" | "active" | "revoked";
+export type MemberStatus = "invited" | "pending" | "active" | "revoked";
 export type AccessGrantStatus = "pending" | "approved" | "revoked";
 export type AnnouncementCategory = "info" | "ag" | "travaux" | "urgence";
 export type TicketCategory =
@@ -39,6 +39,8 @@ export interface Building {
   name: string;
   complexName?: string;
   ownedByMe?: boolean;
+  /** Building join code; only sent to the syndic and assistants. */
+  joinCode?: string;
   city: string;
   defaultMonthlyFee: number;
   openingBalance: number;
@@ -115,6 +117,14 @@ export interface BuildingMembership {
   invitedBy: string | null;
   createdAt: string;
   acceptedAt: string | null;
+}
+
+export interface JoinRequest {
+  id: string;
+  buildingId: string;
+  buildingName: string;
+  unitLabel: string;
+  createdAt: string;
 }
 
 export interface BuildingAnnouncement {

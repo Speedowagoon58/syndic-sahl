@@ -55,6 +55,7 @@ export function normalizeMemberStatus(value: unknown): MemberStatus {
   const raw = String(value ?? "").trim().toLowerCase();
   if (raw === "active") return "active";
   if (raw === "revoked") return "revoked";
+  if (raw === "pending") return "pending";
   return "invited";
 }
 

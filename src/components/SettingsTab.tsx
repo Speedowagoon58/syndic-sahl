@@ -22,6 +22,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { ComplexField } from "./Complex";
+import { JoinCodeCard } from "@/components/JoinCodeCard";
 import { ComplexMembership } from "@/components/ComplexMembership";
 import { useApp } from "@/context/AppContext";
 import {
@@ -795,6 +796,8 @@ export function SettingsTab() {
           ))}
         </div>
       </div>
+
+      {(activeBuildingRole === "syndic" || activeBuildingRole === "assistant") && <JoinCodeCard />}
 
       {/* 3.5 Private Access & Invited Members (Syndic / Building Admins / Tenants) */}
       {(activeBuildingRole === "syndic" || activeBuildingRole === "assistant") && (

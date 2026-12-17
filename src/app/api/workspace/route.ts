@@ -20,6 +20,7 @@ import {
 import { LIFETIME_EXPIRES_ISO, LIFETIME_TRIAL_DAYS, TRIAL_DAYS } from "@/lib/config";
 import { normalizeBillingCycle } from "@/lib/calculations";
 import { ensureNeonSchema, getSql, seedNeonDatabase } from "@/lib/neon";
+import { ensureJoinCode } from "@/lib/join-code-server";
 import { isValidRasterImageDataUrl } from "@/lib/security";
 import type {
   AnnouncementCategory,
@@ -58,6 +59,8 @@ const ALLOWED_ACTIONS = new Set([
   "invite_member",
   "update_member_role",
   "revoke_member",
+  "approve_member",
+  "rotate_join_code",
   "transfer_ownership",
   "create_announcement",
   "toggle_announcement_pin",
@@ -269,12 +272,12 @@ export async function GET() {
         identity.emails.length > 0
           ? sql`
               select building_id, role from syndic_memberships
-              where status != 'revoked'
+              where status not in ('revoked', 'pending')
                 and (clerk_user_id = ${identity.userId} or lower(email) = any(${identity.emails}))
             `
           : sql`
               select building_id, role from syndic_memberships
-              where status != 'revoked'
+              where status not in ('revoked', 'pending')
                 and clerk_user_id = ${identity.userId}
             `,
         sql`select id from syndic_buildings where owner_id = ${identity.userId}`,
@@ -307,6 +310,23 @@ export async function GET() {
         ownedBuildingsCount,
       });
 
+      // The caller's own join requests that a syndic hasn't approved yet.
+      const joinRequestRows = await sql`
+        select m.id, m.building_id, m.created_at, b.name as building_name, a.unit_label
+        from syndic_memberships m
+        join syndic_buildings b on b.id = m.building_id
+        left join syndic_apartments a on a.id = m.apartment_id
+        where m.status = 'pending' and m.clerk_user_id = ${identity.userId}
+        order by m.created_at desc
+      `;
+      const joinRequests = joinRequestRows.map((r) => ({
+        id: String(r.id),
+        buildingId: String(r.building_id),
+        buildingName: String(r.building_name),
+        unitLabel: r.unit_label ? String(r.unit_label) : "",
+        createdAt: new Date(String(r.created_at)).toISOString(),
+      }));
+
       const authorizedIds = Object.keys(myRoles);
       if (authorizedIds.length === 0) {
         return NextResponse.json({
@@ -315,6 +335,7 @@ export async function GET() {
           canCreateBuilding,
           ownedBuildingsCount,
           accessGrant: safeGrant,
+        joinRequests,
           user: {
             id: identity.userId,
             email: identity.primaryEmail,
@@ -353,10 +374,16 @@ export async function GET() {
         ]);
 
       const owned = new Set(ownedRows.map(row => String(row.id)));
+      const isAdminOf = (id: string) => myRoles[id] === "syndic" || myRoles[id] === "assistant";
+      // Give older buildings a join code the first time an admin loads them.
+      for (const b of bRows) {
+        if (!b.join_code && isAdminOf(String(b.id))) b.join_code = await ensureJoinCode(sql, String(b.id));
+      }
       const buildings = bRows.map((b) => ({
         ...mapBuilding(b as Record<string, unknown>),
         ownedByMe: owned.has(String(b.id)),
         complexName: owned.has(String(b.id)) ? String(b.complex_name ?? "") : undefined,
+        joinCode: isAdminOf(String(b.id)) && b.join_code ? String(b.join_code) : undefined,
       }));
 
       const apartments: Apartment[] = aRows.map((a) => ({
@@ -447,6 +474,7 @@ export async function GET() {
         canCreateBuilding,
         ownedBuildingsCount,
         accessGrant: safeGrant,
+        joinRequests,
         user: {
           id: identity.userId,
           email: identity.primaryEmail,
@@ -1253,6 +1281,51 @@ export async function POST(request: Request) {
         ok: true,
         membership: mapMembershipRow(updated[0] as Record<string, unknown>, true),
       });
+    } else if (action === "approve_member") {
+      const membershipId = String(payload.membershipId ?? "").trim();
+      const apartmentId = payload.apartmentId ? String(payload.apartmentId).trim() : null;
+      const mRows = membershipId
+        ? await sql`select * from syndic_memberships where id = ${membershipId} limit 1`
+        : [];
+      const target = mRows[0];
+      if (!target || String(target.status) !== "pending") {
+        return NextResponse.json({ mode: "error", ok: false, error: "not_found" }, { status: 404 });
+      }
+      const targetBuildingId = String(target.building_id);
+      const callerRole = await checkRole(targetBuildingId, ["syndic", "assistant"]);
+      if (!callerRole) return forbidden();
+      if (!(await checkWritable(targetBuildingId))) return subscriptionExpiredResponse();
+      if (apartmentId) {
+        const aptCheck = await sql`
+          select 1 from syndic_apartments where id = ${apartmentId} and building_id = ${targetBuildingId} limit 1
+        `;
+        if (!aptCheck[0]) return badRequest("invalid_apartment", "Apartment does not belong to target building");
+      }
+      const approved = await sql`
+        update syndic_memberships
+        set status = 'active', role = 'tenant', accepted_at = now(),
+            apartment_id = coalesce(${apartmentId}, apartment_id)
+        where id = ${membershipId} and status = 'pending'
+        returning *
+      `;
+      await writeAuditLog(sql, {
+        buildingId: targetBuildingId,
+        identity,
+        role: callerRole,
+        action: "approve_member",
+        summary: String(target.email),
+      });
+      return NextResponse.json({
+        mode: "neon",
+        ok: true,
+        membership: approved[0] ? mapMembershipRow(approved[0] as Record<string, unknown>, true) : null,
+      });
+    } else if (action === "rotate_join_code") {
+      const buildingId = String(payload.buildingId ?? "").trim();
+      if (!buildingId || !(await checkRole(buildingId, ["syndic"]))) return forbidden();
+      const joinCode = await ensureJoinCode(sql, buildingId, true);
+      await writeAuditLog(sql, { buildingId, identity, role: "syndic", action: "rotate_join_code", summary: "" });
+      return NextResponse.json({ mode: "neon", ok: true, joinCode });
     } else if (action === "revoke_member") {
       const membershipId = String(payload.membershipId ?? "").trim();
       if (!membershipId) {

@@ -61,6 +61,7 @@ export async function ensureNeonSchema(): Promise<void> {
         sql`alter table syndic_buildings add column if not exists complex_name text not null default ''`,
         sql`alter table syndic_buildings add column if not exists owner_id text`,
         sql`alter table syndic_buildings add column if not exists access_mode text not null default 'invite_only'`,
+        sql`alter table syndic_buildings add column if not exists join_code text`,
         sql`
           create table if not exists syndic_apartments (
             id text primary key,
@@ -211,6 +212,7 @@ export async function ensureNeonSchema(): Promise<void> {
         sql`create index if not exists idx_syndic_members_building on syndic_memberships(building_id)`,
         sql`create index if not exists idx_syndic_members_email on syndic_memberships(lower(email))`,
         sql`create index if not exists idx_syndic_members_user on syndic_memberships(clerk_user_id)`,
+        sql`create unique index if not exists idx_syndic_buildings_join_code on syndic_buildings(join_code) where join_code is not null`,
         sql`create index if not exists idx_syndic_audit_building on syndic_audit_logs(building_id, created_at desc)`,
         sql`create index if not exists idx_syndic_ann_building on syndic_announcements(building_id, pinned desc, created_at desc)`,
         sql`create index if not exists idx_syndic_tkt_building on syndic_tickets(building_id, created_at desc)`,

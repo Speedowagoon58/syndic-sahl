@@ -39,6 +39,7 @@ import type {
   Building,
   BuildingAnnouncement,
   BuildingMembership,
+  JoinRequest,
   Expense,
   ExpenseCategory,
   Locale,
@@ -118,6 +119,8 @@ interface AppContextValue {
   cloudConnected: boolean;
   isFounder: boolean;
   canCreateBuilding: boolean;
+  /** The signed-in user's own join requests still waiting for a syndic. */
+  joinRequests: JoinRequest[];
   ownedBuildingsCount: number;
   accessGrant: PlatformAccessGrant | null;
   data: AppData;
@@ -253,6 +256,8 @@ interface AppContextValue {
     apartmentId?: string | null;
   }) => Promise<boolean>;
   revokeMember: (membershipId: string) => Promise<boolean>;
+  approveMember: (membershipId: string, apartmentId?: string | null) => Promise<boolean>;
+  rotateJoinCode: (buildingId: string) => Promise<string | null>;
   transferOwnership: (buildingId: string, targetMembershipId: string) => Promise<boolean>;
   createAnnouncement: (input: {
     title: string;
@@ -291,6 +296,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [cloudConnected, setCloudConnected] = useState(false);
   const [isFounder, setIsFounder] = useState(false);
   const [canCreateBuilding, setCanCreateBuilding] = useState(true);
+  const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
   const [ownedBuildingsCount, setOwnedBuildingsCount] = useState(0);
   const [accessGrant, setAccessGrant] = useState<PlatformAccessGrant | null>(null);
   const [authRequired, setAuthRequired] = useState(false);
@@ -346,6 +352,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCloudConnected(true);
     setIsFounder(Boolean(remote.isFounder));
     setCanCreateBuilding(remote.canCreateBuilding !== false);
+    setJoinRequests(Array.isArray(remote.joinRequests) ? (remote.joinRequests as JoinRequest[]) : []);
     setOwnedBuildingsCount(Number(remote.ownedBuildingsCount ?? 0));
     setAccessGrant((remote.accessGrant as PlatformAccessGrant | null) ?? null);
     setData((prev) => {
@@ -475,7 +482,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const buildingMemberships = useMemo(() => {
     if (!hasBuildings || !activeBuilding.id) return [];
     return (data.memberships ?? []).filter(
-      (m) => m.buildingId === activeBuilding.id && m.status !== "revoked"
+      (m) => m.buildingId === activeBuilding.id && m.status !== "revoked" && m.status !== "pending"
     );
   }, [data.memberships, activeBuilding.id, hasBuildings]);
 
@@ -1555,6 +1562,63 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [appendAuditEntry, cloudConnected, data.memberships, guardWritable, showToast, t.common.saved, t.common.syncErrorToast]
   );
 
+  const approveMember = useCallback(
+    async (membershipId: string, apartmentId?: string | null): Promise<boolean> => {
+      if (!guardWritable()) return false;
+      try {
+        const res = await fetch("/api/workspace", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "approve_member", payload: { membershipId, apartmentId: apartmentId ?? null } }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.membership) {
+          showToast(t.common.syncErrorToast);
+          return false;
+        }
+        const updated = json.membership as BuildingMembership;
+        setData((prev) => ({
+          ...prev,
+          memberships: (prev.memberships ?? []).map((m) => (m.id === membershipId ? updated : m)),
+        }));
+        appendAuditEntry(updated.buildingId, "approve_member", updated.email);
+        showToast(t.common.saved);
+        return true;
+      } catch {
+        showToast(t.common.syncErrorToast);
+        return false;
+      }
+    },
+    [appendAuditEntry, guardWritable, showToast, t.common.saved, t.common.syncErrorToast]
+  );
+
+  const rotateJoinCode = useCallback(
+    async (buildingId: string): Promise<string | null> => {
+      try {
+        const res = await fetch("/api/workspace", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "rotate_join_code", payload: { buildingId } }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.joinCode) {
+          showToast(t.common.syncErrorToast);
+          return null;
+        }
+        const joinCode = String(json.joinCode);
+        setData((prev) => ({
+          ...prev,
+          buildings: prev.buildings.map((b) => (b.id === buildingId ? { ...b, joinCode } : b)),
+        }));
+        return joinCode;
+      } catch {
+        showToast(t.common.syncErrorToast);
+        return null;
+      }
+    },
+    [showToast, t.common.syncErrorToast]
+  );
+
   const transferOwnership = useCallback(
     async (buildingId: string, targetMembershipId: string): Promise<boolean> => {
       if (!guardWritable()) return false;
@@ -1866,6 +1930,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       cloudConnected,
       isFounder: effectiveIsFounder,
       canCreateBuilding,
+      joinRequests,
       ownedBuildingsCount,
       accessGrant,
       data,
@@ -1918,6 +1983,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       inviteMember,
       updateMemberRole,
       revokeMember,
+      approveMember,
+      rotateJoinCode,
       transferOwnership,
       createAnnouncement,
       toggleAnnouncementPin,
@@ -1935,6 +2002,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       cloudConnected,
       effectiveIsFounder,
       canCreateBuilding,
+      joinRequests,
       ownedBuildingsCount,
       accessGrant,
       data,
@@ -1982,6 +2050,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       inviteMember,
       updateMemberRole,
       revokeMember,
+      approveMember,
+      rotateJoinCode,
       transferOwnership,
       createAnnouncement,
       toggleAnnouncementPin,

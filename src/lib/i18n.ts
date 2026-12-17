@@ -358,7 +358,8 @@ const fr = {
     inviteRevokeBtn: "Révoquer",
     inviteRevokeConfirm: "Révoquer l'accès de ce membre ?",
     memberStatus: {
-      invited: "En attente",
+      invited: "Invité",
+      pending: "À valider",
       active: "Actif",
       revoked: "Révoqué",
     },
@@ -565,7 +566,7 @@ const fr = {
       "Votre accès à la création d'immeuble a été désactivé par l'administrateur.",
     accessApprovedBadge: "Accès autorisé • Essai gratuit",
     residentHint:
-      "Vous êtes résident ou adjoint ? Demandez à votre syndic votre lien d'invitation privé (/invite/...) pour accéder directement à votre immeuble.",
+      "Vous êtes résident ? Demandez à votre syndic le code de l'immeuble ou son lien d'adhésion. Adjoint ? Demandez votre lien d'invitation.",
     tenantHubTitle: "Espace Résident (Lecture seule)",
     tenantHubDesc:
       "Votre compte dispose d'un accès résident pour cet immeuble. Consultez la caisse, vos paiements et les factures dans le portail dédié.",
@@ -961,7 +962,8 @@ const ar: TranslationDict = {
     inviteRevokeBtn: "إلغاء الولوج",
     inviteRevokeConfirm: "هل تريد سحب صلاحية هذا العضو؟",
     memberStatus: {
-      invited: "في الانتظار",
+      invited: "مدعو",
+      pending: "بانتظار الموافقة",
       active: "نشط",
       revoked: "ملغى",
     },
@@ -1168,7 +1170,7 @@ const ar: TranslationDict = {
       "تم سحب صلاحية إنشاء العمارات لهذا الحساب من طرف الإدارة.",
     accessApprovedBadge: "حساب مرخص • تجربة مجانية",
     residentHint:
-      "هل أنت ساكن أو مساعد؟ اطلب من السانديك رابط الدعوة الخاص بك (/invite/...) للدخول مباشرة إلى عمارتك.",
+      "هل أنت ساكن؟ اطلب من السانديك رمز العمارة أو رابط الانضمام. مساعد؟ اطلب رابط الدعوة الخاص بك.",
     tenantHubTitle: "فضاء الساكن (للقراءة فقط)",
     tenantHubDesc:
       "حسابك مفعّل بصلاحية ساكن لهذه العمارة. يمكنك متابعة الصندوق وأداءاتك وصور الفواتير عبر البوابة الخاصة.",
@@ -1553,7 +1555,8 @@ const en: TranslationDict = {
     "inviteRevokeBtn": "Revoke",
     "inviteRevokeConfirm": "Revoke access for this member?",
     "memberStatus": {
-      "invited": "Pending",
+      "invited": "Invited",
+      "pending": "Awaiting approval",
       "active": "Active",
       "revoked": "Revoked"
     },
@@ -1743,7 +1746,7 @@ const en: TranslationDict = {
     "accessRevokedTitle": "Access suspended",
     "accessRevokedDesc": "The administrator has disabled your ability to create buildings.",
     "accessApprovedBadge": "Access granted · Free trial",
-    "residentHint": "Resident or assistant? Ask your building manager for a private invitation link (/invite/...) to access your building.",
+    "residentHint": "Resident? Ask your syndic for the building code or join link. Assistant? Ask for your invitation link.",
     "tenantHubTitle": "Resident Dashboard (Read-only)",
     "tenantHubDesc": "You have resident access to this building. View finances, your payments, and invoices in the resident portal.",
     "openTenantPortalBtn": "Open my resident portal"

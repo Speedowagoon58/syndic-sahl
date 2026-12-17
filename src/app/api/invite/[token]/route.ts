@@ -44,6 +44,10 @@ export async function GET(
     if (status === "revoked") {
       return NextResponse.json({ error: "revoked" }, { status: 410 });
     }
+    if (status === "pending") {
+      // Join requests are activated only when a syndic or assistant approves them.
+      return NextResponse.json({ error: "not_found" }, { status: 404 });
+    }
 
     return NextResponse.json({
       buildingName: String(row.building_name),
@@ -104,6 +108,10 @@ export async function POST(
     const status = normalizeMemberStatus(row.status);
     if (status === "revoked") {
       return NextResponse.json({ error: "revoked" }, { status: 410 });
+    }
+    if (status === "pending") {
+      // Join requests are activated only when a syndic or assistant approves them.
+      return NextResponse.json({ error: "not_found" }, { status: 404 });
     }
 
     const expectedEmail = String(row.email).trim().toLowerCase();

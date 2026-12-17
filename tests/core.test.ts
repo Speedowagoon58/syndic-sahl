@@ -27,6 +27,9 @@ import {
   normalizeMoroccoPhone,
 } from "../src/lib/whatsapp";
 import { translations } from "../src/lib/i18n";
+import { formatJoinCode, JOIN_CODE_ALPHABET, normalizeJoinCode } from "../src/lib/join-code";
+import { generateJoinCode } from "../src/lib/join-code-server";
+import { joinCopy } from "../src/lib/join-copy";
 import { loadAppData, resetDemoAppData, saveLocale } from "../src/lib/storage";
 import {
   canIdentityCreateBuilding,
@@ -709,5 +712,30 @@ describe("complex expense allocation in centimes", () => {
     assert.equal(allocate(1,"shares",weights),null);
     assert.equal(allocate(500,"units",[{id:"a",weight:0}]),null);
     for (const value of ["1.001","-1","1e3","NaN",""]) assert.equal(cents(value),0);
+  });
+});
+
+describe("join codes", () => {
+  it("normalizes what residents type and rejects anything else", () => {
+    assert.equal(normalizeJoinCode(" abcd-2345 "), "ABCD2345");
+    assert.equal(normalizeJoinCode("ABCD 2345"), "ABCD2345");
+    assert.equal(normalizeJoinCode("ABCD234"), null);
+    assert.equal(normalizeJoinCode("ABCD2340"), null, "0 is not in the alphabet");
+    assert.equal(normalizeJoinCode("ABCDI345"), null, "I is not in the alphabet");
+    assert.equal(normalizeJoinCode(null), null);
+    assert.equal(formatJoinCode("ABCD2345"), "ABCD-2345");
+  });
+  it("generates 8 unambiguous characters that round-trip", () => {
+    for (let i = 0; i < 200; i++) {
+      const code = generateJoinCode();
+      assert.equal(code.length, 8);
+      for (const ch of code) assert.ok(JOIN_CODE_ALPHABET.includes(ch));
+      assert.equal(normalizeJoinCode(formatJoinCode(code).toLowerCase()), code);
+    }
+  });
+  it("has the same join copy keys in every language", () => {
+    const keys = (l: keyof typeof joinCopy) => Object.keys(joinCopy[l]).sort().join(",");
+    assert.equal(keys("fr"), keys("en"));
+    assert.equal(keys("ar"), keys("en"));
   });
 });

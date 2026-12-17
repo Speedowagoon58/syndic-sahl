@@ -143,7 +143,7 @@ export async function getUserBuildingMembership(
           select role, apartment_id
           from syndic_memberships
           where building_id = ${buildingId}
-            and status != 'revoked'
+            and status not in ('revoked', 'pending')
             and (clerk_user_id = ${identity.userId} or lower(email) = any(${identity.emails}))
           order by case role when 'syndic' then 1 when 'assistant' then 2 else 3 end asc
           limit 1
@@ -152,7 +152,7 @@ export async function getUserBuildingMembership(
           select role, apartment_id
           from syndic_memberships
           where building_id = ${buildingId}
-            and status != 'revoked'
+            and status not in ('revoked', 'pending')
             and clerk_user_id = ${identity.userId}
           order by case role when 'syndic' then 1 when 'assistant' then 2 else 3 end asc
           limit 1
