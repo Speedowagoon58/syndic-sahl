@@ -4,6 +4,8 @@ import type { Locale } from "./types";
 export const joinCopy: Record<
   Locale,
   {
+    back: string;
+    done: string;
     enterCodeTitle: string;
     enterCodeHint: string;
     codePlaceholder: string;
@@ -42,6 +44,8 @@ export const joinCopy: Record<
   }
 > = {
   en: {
+    back: "Back",
+    done: "Done",
     enterCodeTitle: "Have a building code?",
     enterCodeHint: "Your syndic can give you an 8-character code, or a link to open.",
     codePlaceholder: "ABCD-2345",
@@ -79,6 +83,8 @@ export const joinCopy: Record<
     shareMessage: (b, c, l) => `Hello neighbours! ${b} now uses SyndicSahl to track dues and expenses. Join here: ${l}\nOr enter the building code ${c} after signing up.`,
   },
   fr: {
+    back: "Retour",
+    done: "Terminé",
     enterCodeTitle: "Vous avez un code d'immeuble ?",
     enterCodeHint: "Votre syndic peut vous donner un code de 8 caractères, ou un lien à ouvrir.",
     codePlaceholder: "ABCD-2345",
@@ -116,6 +122,8 @@ export const joinCopy: Record<
     shareMessage: (b, c, l) => `Bonjour les voisins ! ${b} utilise maintenant SyndicSahl pour suivre les cotisations et les dépenses. Rejoignez ici : ${l}\nOu saisissez le code de l'immeuble ${c} après inscription.`,
   },
   ar: {
+    back: "رجوع",
+    done: "تم",
     enterCodeTitle: "لديك رمز العمارة؟",
     enterCodeHint: "يمكن للسانديك أن يعطيك رمزًا من 8 خانات، أو رابطًا تفتحه.",
     codePlaceholder: "ABCD-2345",
