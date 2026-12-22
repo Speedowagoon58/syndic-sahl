@@ -8,6 +8,7 @@ import {
   readFee,
   slugifyBuildingName,
 } from "../src/lib/calculations";
+import { loadClerkLanguage } from "../src/lib/clerk-language";
 import { SAMPLE_PORTAL_SLUG } from "../src/lib/config";
 import { getSql } from "../src/lib/neon";
 import { isValidPhotoSignature, photoLink } from "../src/lib/photo-links";
@@ -104,5 +105,28 @@ describe("database access", () => {
 describe("sample portal", () => {
   it("has an address no real building can receive", () => {
     assert.notEqual(slugifyBuildingName(SAMPLE_PORTAL_SLUG, []), SAMPLE_PORTAL_SLUG);
+  });
+});
+
+describe("sign-in box language", () => {
+  it("names the product, never Clerk's internal application name", async () => {
+    for (const locale of ["fr", "ar", "en"] as const) {
+      assert.doesNotMatch(JSON.stringify(await loadClerkLanguage(locale)), /applicationName/);
+    }
+    assert.equal((await loadClerkLanguage("en")).signIn?.start?.title, "Sign in to SyndicSahl");
+    assert.equal((await loadClerkLanguage("fr")).signIn?.start?.subtitle, "pour continuer vers SyndicSahl");
+    assert.equal((await loadClerkLanguage("ar")).signIn?.start?.subtitle, "للمتابعة إلى سانديك ساهل");
+  });
+
+  it("fills the package's gaps without losing its other texts", async () => {
+    const [fr, ar] = await Promise.all([loadClerkLanguage("fr"), loadClerkLanguage("ar")]);
+    assert.equal(fr.signIn?.emailCode?.title, "Vérifiez votre messagerie");
+    assert.equal(fr.signIn?.emailCode?.formTitle, "Code de vérification");
+    for (const texts of [fr, ar]) {
+      assert.ok(texts.formFieldInputPlaceholder__signUpPassword);
+      assert.ok(texts.unstable__errors?.too_many_requests);
+      assert.ok(texts.unstable__errors?.form_identifier_not_found);
+      assert.ok(texts.userButton?.action__signOut);
+    }
   });
 });

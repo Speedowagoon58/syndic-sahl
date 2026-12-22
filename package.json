@@ -12,6 +12,7 @@
     "test:api": "node --import ./scripts/ts-loader.mjs tests/api-postgres.mjs"
   },
   "dependencies": {
+    "@clerk/localizations": "^4.26.3",
     "@clerk/nextjs": "^7.10.7",
     "@neondatabase/serverless": "^1.2.1",
     "lucide-react": "^1.77.0",
