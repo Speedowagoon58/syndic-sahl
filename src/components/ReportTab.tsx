@@ -10,6 +10,7 @@ import {
   formatDateShort,
   formatMAD,
   formatMonthLabel,
+  formatOwedMonth,
 } from "@/lib/calculations";
 import { exportArrearsCsv, exportPaymentsCsv } from "@/lib/export-csv";
 import { buildReportSummaryMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
@@ -419,7 +420,7 @@ export function ReportTab() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100">
-                  {arrearsRows.map(({ apt, unpaidMonths, totalOwed }) => (
+                  {arrearsRows.map(({ apt, unpaidMonths, partialMonths, totalOwed }) => (
                     <tr key={apt.id}>
                       <td className="px-3.5 py-2.5 font-semibold text-zinc-900">
                         {apt.unitLabel}
@@ -429,7 +430,7 @@ export function ReportTab() {
                       </td>
                       <td className="px-3.5 py-2.5 text-zinc-500">
                         {unpaidMonths
-                          .map((m) => formatMonthLabel(m, locale))
+                          .map((m) => formatOwedMonth(m, partialMonths, locale))
                           .join(", ")}
                       </td>
                       <td className="px-3.5 py-2.5 text-end tabular-nums font-semibold text-red-600">

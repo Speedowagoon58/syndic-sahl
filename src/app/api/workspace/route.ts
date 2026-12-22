@@ -19,7 +19,13 @@ import {
 } from "@/lib/auth-server";
 import { LIFETIME_EXPIRES_ISO, LIFETIME_TRIAL_DAYS, PLANS, TRIAL_DAYS } from "@/lib/config";
 import { categories as EXPENSE_CATEGORIES } from "@/lib/allocation";
-import { getBuildingReferenceCode, normalizeBillingCycle } from "@/lib/calculations";
+import {
+  defaultFeeStart,
+  feeHistoryAfterChange,
+  getBuildingReferenceCode,
+  getMoroccoMonthKey,
+  normalizeBillingCycle,
+} from "@/lib/calculations";
 import { ensureNeonSchema, getSql, seedNeonDatabase } from "@/lib/neon";
 import { ensureJoinCode } from "@/lib/join-code-server";
 import { photoLink } from "@/lib/photo-links";
@@ -28,6 +34,7 @@ import {
   isDateKey,
   isMonthKey,
   isoOrNow,
+  readFeeHistory,
   readNumber,
   readText,
   readUnits,
@@ -941,8 +948,14 @@ export async function POST(request: Request) {
       ) {
         return badRequest("invalid_apartment", "Valid apartment id, unitLabel and non-negative monthlyFee are required");
       }
+      if (payload.feeFrom != null && !isMonthKey(payload.feeFrom)) {
+        return badRequest("invalid_month", "feeFrom must be a month (YYYY-MM)");
+      }
       const aRows = await sql`
-        select building_id from syndic_apartments where id = ${a.id} limit 1
+        select a.building_id, a.monthly_fee, a.fee_history, b.start_month,
+               (select max(month_key) from syndic_payments where apartment_id = a.id) as last_paid
+        from syndic_apartments a join syndic_buildings b on b.id = a.building_id
+        where a.id = ${a.id} limit 1
       `;
       if (!aRows[0]) {
         return badRequest("not_found", "Apartment not found");
@@ -955,12 +968,24 @@ export async function POST(request: Request) {
       if (!(await checkWritable(bId))) {
         return subscriptionExpiredResponse();
       }
+      // `feeFrom: null` says the edit is about something else, so a screen that is out of date can't
+      // bring an old fee back. Without it the new fee starts now and past months keep theirs.
+      const oldFee = Number(aRows[0].monthly_fee);
+      const newFee = payload.feeFrom === null ? oldFee : a.monthlyFee;
+      const feeFrom = (payload.feeFrom as string | null | undefined) ??
+        defaultFeeStart(aRows[0].last_paid as string | null, getMoroccoMonthKey());
+      let feeHistory = readFeeHistory(aRows[0].fee_history);
+      if (newFee !== oldFee) {
+        feeHistory = feeHistoryAfterChange(
+          { monthlyFee: oldFee, feeHistory }, newFee, feeFrom, String(aRows[0].start_month));
+      }
       await sql`
         update syndic_apartments set
           unit_label = ${readText(a.unitLabel, 60)},
           resident_name = ${readText(a.residentName, 120)},
           phone = ${readText(a.phone, 40)},
-          monthly_fee = ${a.monthlyFee},
+          monthly_fee = ${newFee},
+          fee_history = ${JSON.stringify(feeHistory)}::jsonb,
           billing_cycle = ${normalizeBillingCycle(a.billingCycle)},
           active = ${a.active !== false}
         where id = ${a.id}
@@ -970,7 +995,9 @@ export async function POST(request: Request) {
         identity,
         role: callerRole,
         action: "update_apartment",
-        summary: `${a.unitLabel} (${a.monthlyFee} MAD)`,
+        summary: newFee === oldFee
+          ? `${a.unitLabel} (${newFee} MAD)`
+          : `${a.unitLabel} (${oldFee} → ${newFee} MAD, dès ${feeFrom})`,
       });
     } else if (action === "record_payment" || action === "record_payments_batch") {
       const batch = action === "record_payments_batch";
@@ -1000,7 +1027,7 @@ export async function POST(request: Request) {
       }
       if (outcome === "conflict") {
         return NextResponse.json({ ok: false, error: "payment_conflict",
-          message: "Un reçu existe déjà. Aucun paiement ajouté." }, { status: 409 });
+          message: "Ce mois est déjà réglé, ou le montant dépasse le reste à payer. Aucun paiement ajouté." }, { status: 409 });
       }
       if (outcome === "inserted") {
         const total = list.reduce((sum, p) => sum + Math.round(p.amount * 100), 0) / 100;

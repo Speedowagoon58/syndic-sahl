@@ -7,6 +7,7 @@ import type {
   Expense,
   ExpenseCategory,
   Locale,
+  PastFee,
   Payment,
 } from "./types";
 
@@ -115,26 +116,154 @@ export function formatDateTimeShort(isoDate: string, locale: Locale): string {
   }).format(parsed);
 }
 
+export const roundMoney = (amount: number) => Math.round(amount * 100) / 100;
+
+type FeeSchedule = Pick<Apartment, "monthlyFee" | "feeHistory">;
+
+/** What the lot owes for one month: the fee that applied then, not today's. */
+export function feeForMonth(apartment: FeeSchedule, monthKey: string): number {
+  return apartment.feeHistory?.find((past) => monthKey <= past.until)?.fee ?? apartment.monthlyFee;
+}
+
+/** The first month a new fee applies to by default: this month, or the one after the last month already paid. */
+export function defaultFeeStart(lastPaidMonth: string | null | undefined, currentMonth: string): string {
+  return lastPaidMonth && lastPaidMonth >= currentMonth ? shiftMonthKey(lastPaidMonth, 1) : currentMonth;
+}
+
+/** The past fees to keep once `newFee` applies from the month `from`. Nothing is kept when it applies from the start. */
+export function feeHistoryAfterChange(
+  apartment: FeeSchedule,
+  newFee: number,
+  from: string,
+  buildingStartMonth: string
+): PastFee[] {
+  const lastOldMonth = shiftMonthKey(from, -1);
+  if (lastOldMonth < buildingStartMonth) return [];
+  const history = [
+    ...(apartment.feeHistory ?? []).filter((past) => past.until < lastOldMonth),
+    { until: lastOldMonth, fee: feeForMonth(apartment, lastOldMonth) },
+  ];
+  // An entry followed by the same fee says nothing.
+  return history.filter((past, i) => past.fee !== (history[i + 1]?.fee ?? newFee));
+}
+
+export interface MonthBalance {
+  monthKey: string;
+  due: number;
+  paid: number;
+  remaining: number;
+  /** Oldest first. A month can be paid in several parts, each with its own receipt. */
+  payments: Payment[];
+}
+
+export function getMonthBalance(apartment: Apartment, payments: Payment[], monthKey: string): MonthBalance {
+  const own = payments
+    .filter((p) => p.apartmentId === apartment.id && p.monthKey === monthKey)
+    .sort((a, b) => a.paidAt.localeCompare(b.paidAt) || a.receiptNumber.localeCompare(b.receiptNumber));
+  const due = feeForMonth(apartment, monthKey);
+  const paid = roundMoney(own.reduce((sum, p) => sum + p.amount, 0));
+  return { monthKey, due, paid, remaining: Math.max(0, roundMoney(due - paid)), payments: own };
+}
+
+export function isMonthSettled(balance: MonthBalance): boolean {
+  return balance.payments.length > 0 && balance.remaining === 0;
+}
+
+/**
+ * Mirrors the server's rule (see insertReceipts): once a month has a receipt, only what is left can be added.
+ * The first receipt of a month may hold any amount, for instance a contribution above the fee.
+ */
+export function canAddPayment(balance: MonthBalance, amount: number): boolean {
+  return balance.payments.length === 0 || amount <= balance.remaining;
+}
+
+/** The next `count` months still open to payment, starting at `from`. */
+export function listOpenMonths(
+  apartment: Apartment,
+  payments: Payment[],
+  from: string,
+  count: number
+): MonthBalance[] {
+  const open: MonthBalance[] = [];
+  for (let i = 0; i < MAX_MONTH_SPAN && open.length < count; i += 1) {
+    const balance = getMonthBalance(apartment, payments, shiftMonthKey(from, i));
+    if (!isMonthSettled(balance)) open.push(balance);
+  }
+  return open;
+}
+
+/** Spreads what was received over the months, oldest first. `excess` is what none of them can take. */
+export function spreadPayment(
+  total: number,
+  months: Pick<MonthBalance, "monthKey" | "remaining">[]
+): { parts: { monthKey: string; amount: number }[]; excess: number } {
+  let left = roundMoney(total);
+  const parts: { monthKey: string; amount: number }[] = [];
+  for (const month of [...months].sort((a, b) => a.monthKey.localeCompare(b.monthKey))) {
+    const amount = Math.min(left, month.remaining);
+    if (amount <= 0) continue;
+    parts.push({ monthKey: month.monthKey, amount });
+    left = roundMoney(left - amount);
+  }
+  return { parts, excess: left };
+}
+
+/** Where a month stood once this receipt was issued. Later receipts don't change it. */
+export function getReceiptProgress(
+  apartment: Apartment,
+  payments: Payment[],
+  payment: Pick<Payment, "id" | "monthKey">
+): { due: number; paidToDate: number; remaining: number } {
+  const { due, payments: own } = getMonthBalance(apartment, payments, payment.monthKey);
+  const upToThis = own.slice(0, own.findIndex((p) => p.id === payment.id) + 1);
+  const paidToDate = roundMoney(upToThis.reduce((sum, p) => sum + p.amount, 0));
+  return { due, paidToDate, remaining: Math.max(0, roundMoney(due - paidToDate)) };
+}
+
+export interface ApartmentArrears {
+  /** Months with something left to pay, partly paid ones included. */
+  unpaidMonths: string[];
+  totalOwed: number;
+  /** What is left on the months already paid in part. */
+  partialMonths: Record<string, number>;
+}
+
 export function computeApartmentArrears(
   apartment: Apartment,
   payments: Payment[],
   upToMonthKey: string,
   buildingStartMonth: string
-): { unpaidMonths: string[]; totalOwed: number } {
-  if (!apartment.active || apartment.monthlyFee <= 0) {
-    return { unpaidMonths: [], totalOwed: 0 };
+): ApartmentArrears {
+  const arrears: ApartmentArrears = { unpaidMonths: [], totalOwed: 0, partialMonths: {} };
+  if (!apartment.active) return arrears;
+
+  const paidByMonth = new Map<string, number>();
+  for (const p of payments) {
+    if (p.apartmentId === apartment.id) {
+      paidByMonth.set(p.monthKey, (paidByMonth.get(p.monthKey) ?? 0) + p.amount);
+    }
   }
-  const months = listMonthKeysBetween(buildingStartMonth, upToMonthKey);
-  const paidMonths = new Set(
-    payments
-      .filter((p) => p.apartmentId === apartment.id)
-      .map((p) => p.monthKey)
-  );
-  const unpaidMonths = months.filter((m) => !paidMonths.has(m));
-  return {
-    unpaidMonths,
-    totalOwed: unpaidMonths.length * apartment.monthlyFee,
-  };
+  for (const monthKey of listMonthKeysBetween(buildingStartMonth, upToMonthKey)) {
+    const paid = paidByMonth.get(monthKey) ?? 0;
+    const remaining = roundMoney(feeForMonth(apartment, monthKey) - paid);
+    if (remaining <= 0) continue;
+    arrears.unpaidMonths.push(monthKey);
+    arrears.totalOwed = roundMoney(arrears.totalOwed + remaining);
+    if (paid > 0) arrears.partialMonths[monthKey] = remaining;
+  }
+  return arrears;
+}
+
+/** "Janvier 2026", or "Janvier 2026 (reste 150 MAD)" when the month is paid in part. */
+export function formatOwedMonth(
+  monthKey: string,
+  partialMonths: Record<string, number> | undefined,
+  locale: Locale
+): string {
+  const label = formatMonthLabel(monthKey, locale);
+  const left = partialMonths?.[monthKey];
+  if (!left) return label;
+  return `${label} (${translations[locale].payments.leftToPay.replace("{amount}", formatMAD(left, locale))})`;
 }
 
 export function emptyCategoryTotals(): Record<ExpenseCategory, number> {
@@ -182,10 +311,11 @@ export function computeBuildingSummary(
 
   const monthPayments = buildingPayments.filter((p) => p.monthKey === selectedMonthKey);
   const monthCollected = monthPayments.reduce((sum, p) => sum + p.amount, 0);
-  const monthExpected = activeApartments.reduce((sum, a) => sum + a.monthlyFee, 0);
+  const monthExpected = activeApartments.reduce((sum, a) => sum + feeForMonth(a, selectedMonthKey), 0);
 
-  const paidApartmentIds = new Set(monthPayments.map((p) => p.apartmentId));
-  const paidCount = activeApartments.filter((a) => paidApartmentIds.has(a.id)).length;
+  const paidCount = activeApartments.filter((a) =>
+    isMonthSettled(getMonthBalance(a, monthPayments, selectedMonthKey))
+  ).length;
 
   const monthExpenses = buildingExpenses.filter((e) =>
     e.expenseDate.startsWith(selectedMonthKey)
@@ -206,6 +336,8 @@ export function computeBuildingSummary(
       building.startMonth
     ).totalOwed;
   }
+
+  totalArrears = roundMoney(totalArrears);
 
   return {
     openingBalance: building.openingBalance,

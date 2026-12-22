@@ -25,7 +25,7 @@ describe("fees and dates", () => {
 
   it("never shows an exempt lot as owing months", () => {
     const apartment = { ...createSeedData().apartments[0], monthlyFee: 0 };
-    assert.deepEqual(computeApartmentArrears(apartment, [], "2026-12", "2026-01"), { unpaidMonths: [], totalOwed: 0 });
+    assert.deepEqual(computeApartmentArrears(apartment, [], "2026-12", "2026-01"), { unpaidMonths: [], totalOwed: 0, partialMonths: {} });
   });
 
   it("uses the local calendar day, not the UTC one", () => {

@@ -1,6 +1,7 @@
 // node --import ./scripts/ts-loader.mjs tests/api-postgres.mjs
 // Security, privacy and money rules, checked through the real API routes. See tests/api-harness.mjs.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { addUser, call, check, db, finish, sql } from "./api-harness.mjs";
 
 const workspace = await import("../src/app/api/workspace/route.ts");
@@ -26,8 +27,18 @@ const tenant = addUser("user_tenant", ["tenant@example.test"], "Tenant One");
 const unlinked = addUser("user_unlinked", ["unlinked@example.test"], "Tenant Unlinked");
 const nobody = addUser("user_nobody", ["nobody@example.test"], "Nobody");
 
-// First load creates the schema through the app's own code.
+// The tables as they were before months could be paid in parts, so every check below runs on an upgraded database.
+const ddl = readFileSync(new URL("../src/lib/neon.ts", import.meta.url), "utf8");
+const tableDdl = (name) => ddl.split(`create table if not exists syndic_${name} (`)[1].split("`")[0];
+await db.exec(`create table syndic_buildings (${tableDdl("buildings")};
+  create table syndic_apartments (${tableDdl("apartments").replace(/^.*fee_history.*\n/m, "")};
+  create table syndic_payments (${tableDdl("payments").trimEnd().replace(/\)$/, ", unique (apartment_id, month_key))")}`);
+const uniqueMonth = () => sql`select 1 from pg_constraint where conrelid = 'syndic_payments'::regclass and conname = 'syndic_payments_apartment_id_month_key_key'`;
+assert.equal((await uniqueMonth()).length, 1);
+
+// First load creates the rest of the schema, and upgrades these tables, through the app's own code.
 await load(nobody);
+assert.equal((await uniqueMonth()).length, 0);
 
 const future = new Date(Date.now() + 60 * DAY).toISOString();
 async function addBuilding(id, ownerId, email) {
@@ -192,11 +203,84 @@ await check("two receipts of one building never share a number", async () => {
   const other = payment({ id: "pay-b", buildingId: "B", apartmentId: "B-apt1" });
   assert.equal((await post(rival, "record_payment", { payment: other })).status, 200, "another building has its own sequence");
 });
-await check("the same month still reports a payment conflict, and a retry is accepted", async () => {
+await check("a month that is fully paid refuses another payment, and a retry is accepted", async () => {
   const dup = await post(owner, "record_payment", { payment: payment({ id: "pay-dup", receiptNumber: "REC-2026-0099" }) });
   assert.equal(dup.status, 409);
   assert.equal(dup.body.error, "payment_conflict");
   assert.equal((await post(owner, "record_payment", { payment: payment() })).status, 200);
+});
+
+const part = (n, amount, over = {}) => payment({
+  id: `part-${n}`, apartmentId: "A-apt2", monthKey: "2026-11", amount, receiptNumber: `REC-2026-1${String(n).padStart(3, "0")}`,
+  note: `part ${n}`, paidAt: `2026-11-0${n}T10:00:00.000Z`, ...over,
+});
+const partsOf = async (month, apt = "A-apt2") =>
+  (await sql`select id, amount::float8 as amount from syndic_payments where apartment_id = ${apt} and month_key = ${month} order by paid_at`)
+    .map((p) => [p.id, p.amount]);
+await check("a month can be paid in several parts, never beyond its fee", async () => {
+  assert.equal((await post(owner, "record_payment", { payment: part(1, 100) })).status, 200);
+  const tooMuch = await post(owner, "record_payment", { payment: part(2, 150.01) });
+  assert.equal(tooMuch.status, 409);
+  assert.equal(tooMuch.body.error, "payment_conflict");
+  assert.equal((await post(owner, "record_payment", { payment: part(2, 99.5) })).status, 200);
+  assert.equal((await post(owner, "record_payment", { payment: part(2, 99.5) })).status, 200, "a retry of a part is not a second payment");
+  assert.equal((await post(owner, "record_payment", { payment: part(3, 50.5) })).status, 200);
+  assert.equal((await post(owner, "record_payment", { payment: part(4, 0.01) })).status, 409);
+  assert.deepEqual(await partsOf("2026-11"), [["part-1", 100], ["part-2", 99.5], ["part-3", 50.5]]);
+});
+await check("a batch with one refused month saves nothing", async () => {
+  const res = await post(owner, "record_payments_batch", { payments: [part(5, 250, { monthKey: "2026-12" }), part(6, 10)] });
+  assert.equal(res.status, 409);
+  assert.deepEqual(await partsOf("2026-12"), []);
+  const twice = await post(owner, "record_payments_batch", { payments: [part(5, 250, { monthKey: "2026-12" }), part(6, 250, { monthKey: "2026-12" })] });
+  assert.equal(twice.status, 409);
+  assert.deepEqual(await partsOf("2026-12"), []);
+});
+await check("cancelling one part reopens only that amount", async () => {
+  assert.equal((await post(owner, "cancel_payment", { paymentId: "part-2" })).status, 200);
+  assert.deepEqual(await partsOf("2026-11"), [["part-1", 100], ["part-3", 50.5]]);
+  assert.equal((await post(owner, "record_payment", { payment: part(7, 100) })).status, 409);
+  assert.equal((await post(owner, "record_payment", { payment: part(7, 99.5) })).status, 200);
+});
+await check("a receipt says what was left when it was issued, only to those allowed to see it", async () => {
+  const receipt = (user, id) => call(user, receiptRoute, "GET", { path: `/api/receipt/${id}`, params: { id } });
+  assert.deepEqual((await receipt(owner, "part-1")).body.month, { due: 250, paidToDate: 100, remaining: 150 });
+  assert.deepEqual((await receipt(owner, "part-7")).body.month, { due: 250, paidToDate: 250, remaining: 0 });
+  const neighbour = await receipt(tenant, "part-1");
+  assert.equal(neighbour.status, 403);
+  assert.equal(neighbour.body.month, undefined);
+});
+const unit = async (id) => (await load(owner)).apartments.find((a) => a.id === id);
+await check("a new fee starts at the chosen month, and earlier months keep the old one", async () => {
+  const before = await unit("A-apt2");
+  assert.deepEqual(before.feeHistory, []);
+  assert.equal((await post(owner, "update_apartment", { apartment: { ...before, monthlyFee: 300 }, feeFrom: "soon" })).status, 400);
+  assert.equal((await post(owner, "update_apartment", { apartment: { ...before, monthlyFee: 300 }, feeFrom: "2026-12" })).status, 200);
+  const after = await unit("A-apt2");
+  assert.deepEqual([after.monthlyFee, after.feeHistory], [300, [{ until: "2026-11", fee: 250 }]]);
+  assert.equal((await post(owner, "record_payment", { payment: part(8, 50) })).status, 409, "November still owes 250, not 300");
+  assert.equal((await post(owner, "record_payment", { payment: part(8, 100, { monthKey: "2026-12" }) })).status, 200);
+  assert.equal((await post(owner, "record_payment", { payment: part(9, 200, { monthKey: "2026-12" }) })).status, 200, "December owes 300");
+});
+await check("editing a name from an out-of-date screen can't bring the old fee back", async () => {
+  const stale = { ...(await unit("A-apt2")), monthlyFee: 250, residentName: "Renamed" };
+  assert.equal((await post(owner, "update_apartment", { apartment: stale, feeFrom: null })).status, 200);
+  const after = await unit("A-apt2");
+  assert.deepEqual([after.residentName, after.monthlyFee, after.feeHistory], ["Renamed", 300, [{ until: "2026-11", fee: 250 }]]);
+});
+await check("without a chosen month, a new fee never touches a month already paid", async () => {
+  const apt = await unit("A-apt2");
+  assert.equal((await post(owner, "update_apartment", { apartment: { ...apt, monthlyFee: 350 } })).status, 200);
+  const { feeHistory } = await unit("A-apt2");
+  assert.deepEqual(feeHistory[0], { until: "2026-11", fee: 250 });
+  assert.equal(feeHistory[1].fee, 300);
+  assert.ok(feeHistory[1].until >= "2026-12", "December is paid at 300");
+});
+await check("the resident portal gets the fee history it needs, without neighbours' notes", async () => {
+  const res = await call(tenant, portal, "GET", { path: "/api/public/slug-A", params: { slug: "slug-A" } });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.apartments.find((a) => a.id === "A-apt2").feeHistory.length, 2);
+  assert.equal(res.body.payments.filter((p) => p.apartmentId === "A-apt2" && p.note).length, 0);
 });
 await check("payments and expenses only accept known methods, categories and real dates", async () => {
   assert.equal((await post(owner, "record_payment", { payment: payment({ id: "pay-x", monthKey: "2026-12", receiptNumber: "REC-2026-0050", method: "bitcoin" }) })).status, 400);

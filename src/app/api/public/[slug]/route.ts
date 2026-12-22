@@ -12,6 +12,7 @@ import { normalizeBillingCycle } from "@/lib/calculations";
 import { ensureNeonSchema, getSql } from "@/lib/neon";
 import { photoLink } from "@/lib/photo-links";
 import { checkRateLimit, getClientIp, timingSafeStringEqual } from "@/lib/security";
+import { readFeeHistory } from "@/lib/workspace-input";
 
 async function buildSafePortalResponse(
   origin: string,
@@ -29,7 +30,7 @@ async function buildSafePortalResponse(
 
   const [aRows, pRows, eRows, annRows, tktRows] = await Promise.all([
     sql`
-      select id, building_id, unit_label, resident_name, monthly_fee, billing_cycle, active, sort_order
+      select id, building_id, unit_label, resident_name, monthly_fee, fee_history, billing_cycle, active, sort_order
       from syndic_apartments
       where building_id = ${buildingId} and active = true
       order by sort_order asc
@@ -72,6 +73,7 @@ async function buildSafePortalResponse(
     residentName: showNames ? String(a.resident_name ?? "") : "",
     phone: "",
     monthlyFee: Number(a.monthly_fee),
+    feeHistory: readFeeHistory(a.fee_history),
     billingCycle: normalizeBillingCycle(a.billing_cycle),
     active: Boolean(a.active),
     sortOrder: Number(a.sort_order ?? 1),

@@ -11,6 +11,7 @@ import {
   formatDateShort,
   formatMAD,
   formatMonthLabel,
+  getReceiptProgress,
 } from "@/lib/calculations";
 import type { MemberRole, Payment } from "@/lib/types";
 
@@ -19,6 +20,7 @@ interface CloudReceiptPayload {
   building: { id: string; name: string; city: string; shareSlug?: string };
   apartment: { id: string; unitLabel: string; residentName: string };
   viewerRole?: MemberRole;
+  month?: ReturnType<typeof getReceiptProgress>;
 }
 
 export default function ReceiptPage() {
@@ -73,6 +75,7 @@ export default function ReceiptPage() {
             building: json.building,
             apartment: json.apartment,
             viewerRole: json.viewerRole,
+            month: json.month,
           });
         } else {
           setLoadFailed(true);
@@ -150,6 +153,13 @@ export default function ReceiptPage() {
     cloudMode === "cloud"
       ? cloudReceipt?.apartment ?? null
       : localApartment ?? null;
+
+  const month =
+    cloudMode === "cloud"
+      ? cloudReceipt?.month
+      : localPayment && localApartment
+        ? getReceiptProgress(localApartment, data.payments, localPayment)
+        : undefined;
 
   if (!payment || !building || !apartment) {
     return (
@@ -306,6 +316,24 @@ export default function ReceiptPage() {
             {formatMAD(payment.amount, locale)}
           </span>
         </div>
+
+        {/* A month paid in several parts: where it stood after this receipt */}
+        {month && (month.remaining > 0 || month.paidToDate !== payment.amount) && (
+          <dl className="mt-3 divide-y divide-zinc-100 rounded-lg border border-zinc-200 px-5 text-xs dark:divide-zinc-800 dark:border-zinc-800">
+            {[
+              [t.receipt.monthDue, month.due],
+              [t.receipt.monthPaid, month.paidToDate],
+              [t.receipt.monthLeft, month.remaining],
+            ].map(([label, amount]) => (
+              <div key={label} className="flex justify-between py-2.5">
+                <dt className="text-zinc-500 dark:text-zinc-400">{label}</dt>
+                <dd className="tabular-nums font-semibold text-zinc-900 dark:text-zinc-100">
+                  {formatMAD(Number(amount), locale)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
 
         <div className="mt-6 flex items-center justify-between border-t border-zinc-100 pt-4 text-[11px] text-zinc-400 dark:border-zinc-800">
           <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">

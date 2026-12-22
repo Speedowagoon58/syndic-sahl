@@ -33,7 +33,10 @@ import {
   formatDateShort,
   formatMAD,
   formatMonthLabel,
+  formatOwedMonth,
   getCurrentMonthKey,
+  getMonthBalance,
+  isMonthSettled,
   shiftMonthKey,
 } from "@/lib/calculations";
 import { readChosenPhoto } from "@/lib/image";
@@ -346,7 +349,7 @@ export default function PublicResidentPortalPage() {
     if (!id) return [];
     return payments
       .filter((p) => p.apartmentId === id)
-      .sort((a, b) => b.monthKey.localeCompare(a.monthKey));
+      .sort((a, b) => b.monthKey.localeCompare(a.monthKey) || b.paidAt.localeCompare(a.paidAt));
   }, [cloudData?.viewerApartmentId, payments]);
 
   const viewerArrears = useMemo(() => {
@@ -572,11 +575,6 @@ export default function PublicResidentPortalPage() {
     );
   }
 
-  const paidMap = new Map(
-    payments
-      .filter((p) => p.monthKey === monthKey)
-      .map((p) => [p.apartmentId, p])
-  );
   const collectionPct =
     summary.monthExpected > 0
       ? Math.min(
@@ -808,6 +806,15 @@ export default function PublicResidentPortalPage() {
               )}
             </div>
 
+            {viewerArrears && viewerArrears.unpaidMonths.length > 0 && (
+              <p className="border-b border-zinc-100 px-5 py-3 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
+                <span className="font-semibold">{t.payments.stillOwed} :</span>{" "}
+                {viewerArrears.unpaidMonths
+                  .map((m) => formatOwedMonth(m, viewerArrears.partialMonths, locale))
+                  .join(locale === "ar" ? "، " : ", ")}
+              </p>
+            )}
+
             {viewerPayments.length === 0 ? (
               <p className="p-6 text-center text-xs text-zinc-400">
                 {t.portal.myReceiptsEmpty}
@@ -933,8 +940,9 @@ export default function PublicResidentPortalPage() {
 
           <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
             {apartments.map((apt) => {
-              const monthPayment = paidMap.get(apt.id) ?? null;
-              const isPaid = Boolean(monthPayment);
+              const balance = getMonthBalance(apt, payments, monthKey);
+              const monthPayment = balance.payments.at(-1);
+              const isPaid = isMonthSettled(balance);
               const isViewerUnit = cloudData?.viewerApartmentId === apt.id;
               const canViewReceipt =
                 Boolean(monthPayment) &&
@@ -991,6 +999,8 @@ export default function PublicResidentPortalPage() {
                         ? t.payments.statusPaid
                         : nothingOwed
                         ? t.payments.upToDate
+                        : monthPayment && arrears.unpaidMonths.length === 1
+                        ? t.payments.statusPartial
                         : lateLabel(arrears.unpaidMonths.length)}
                     </p>
                     {canViewReceipt && monthPayment && (

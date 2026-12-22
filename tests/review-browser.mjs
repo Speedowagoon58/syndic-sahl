@@ -8,6 +8,7 @@ import { mkdirSync } from "node:fs";
 import next from "next";
 
 const { createSeedData } = await import("../src/lib/seed.ts");
+const { translations } = await import("../src/lib/i18n.ts");
 const { chromium } = createRequire(
   process.env.SIGNUP_DEPS || new URL("../node_modules/complex-verification/package.json", import.meta.url)
 )("playwright-core");
@@ -49,6 +50,22 @@ async function openCloud({ path = "/", lang = "fr", width = 1280, founder = fals
 }
 const noOverflow = async (page, label) =>
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), label + " scrolls sideways");
+
+/** The box must sit on the screen itself, above the bottom menu, with its button within reach. */
+const onScreen = async (page, label) => {
+  await page.waitForTimeout(400);
+  const box = await page.evaluate(() => {
+    const dialog = document.querySelector('[role="dialog"]'), panel = dialog.firstElementChild;
+    const submit = dialog.querySelector('button[type="submit"]');
+    submit.scrollIntoView({ block: "nearest" });
+    const o = dialog.getBoundingClientRect(), p = panel.getBoundingClientRect(), s = submit.getBoundingClientRect();
+    return {
+      overlay: [o.top, o.bottom - innerHeight], panel: p.top >= 0 && p.bottom <= innerHeight,
+      submit: submit.contains(document.elementFromPoint(s.left + s.width / 2, s.top + s.height / 2)),
+    };
+  });
+  assert.deepEqual(box, { overlay: [0, 0], panel: true, submit: true }, label + " box is not fully on screen");
+};
 
 const checks = {
   async "sample portal works in three languages, on phone and desktop, without calling the API"() {
@@ -110,6 +127,138 @@ const checks = {
     await page.getByText(b.receiptNumber).first().waitFor();
     assert.deepEqual(errors, []);
     await page.close();
+  },
+  async "a month is paid in parts, in three languages, on phone and desktop"() {
+    for (const lang of ["fr", "ar", "en"]) for (const width of [390, 1280]) {
+      const { page, posts, errors } = await openCloud({ lang, width });
+      const t = translations[lang].payments;
+      const dialog = page.getByRole("dialog");
+      const amount = dialog.locator('input[type="number"]');
+      const save = dialog.locator('button[type="submit"]');
+
+      await page.locator("tbody button", { hasText: t.markPaid }).first().click();
+      await onScreen(page, `payment ${lang} ${width}`);
+      const fee = Number(await amount.inputValue());
+      await amount.fill("100");
+      await dialog.getByRole("status").filter({ hasText: t.partialHint.split("{amount}")[1].trim() || t.partialHint.split("{amount}")[0].trim() }).waitFor();
+      await page.waitForTimeout(250);
+      await page.screenshot({ path: `${shots}/pay-part-${lang}-${width}.png` });
+      await save.click();
+      await dialog.waitFor({ state: "detached" });
+      const first = posts[0].payload.payment;
+      assert.deepEqual([posts[0].action, first.amount], ["record_payment", 100]);
+
+      // The row now says what is left, lists the receipt, and offers to collect the rest.
+      const row = page.locator("tbody tr", { hasText: first.receiptNumber });
+      await row.getByText(t.statusPartial).waitFor();
+      await noOverflow(page, `payments ${lang} ${width}`);
+      await row.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${shots}/row-part-${lang}-${width}.png` });
+
+      await row.getByRole("button", { name: t.payRest }).click();
+      assert.equal(Number(await amount.inputValue()), fee - 100);
+      await amount.fill(String(fee + 50));
+      assert.equal(await save.isDisabled(), true, "one month can't take more than what is left");
+      await dialog.getByRole("button", { name: t.presetTrimestriel }).click();
+      assert.equal(await save.isDisabled(), false, "three months can");
+      await onScreen(page, `payment ${lang} ${width}`);
+      await page.screenshot({ path: `${shots}/pay-spread-${lang}-${width}.png` });
+      await save.click();
+      await dialog.waitFor({ state: "detached" });
+      assert.equal(posts[1].action, "record_payments_batch");
+      const parts = posts[1].payload.payments;
+      assert.deepEqual(parts.map((p) => p.amount), [fee - 100, 150]);
+      assert.ok(parts[0].monthKey === first.monthKey && parts[1].monthKey > first.monthKey);
+      assert.notEqual(parts[0].receiptNumber, parts[1].receiptNumber);
+
+      // Paid now, with both receipts still reachable; undoing one reopens only that part.
+      await row.getByText(parts[0].receiptNumber).waitFor();
+      assert.equal(await row.getByRole("button", { name: t.payRest }).count(), 0);
+      page.once("dialog", (d) => { assert.ok(d.message().includes(first.receiptNumber)); d.accept(); });
+      await row.getByRole("button", { name: `${t.cancelPayment} ${first.receiptNumber}` }).click();
+      const reopened = page.locator("tbody tr", { hasText: parts[0].receiptNumber });
+      await reopened.getByText(t.statusPartial).waitFor();
+      assert.deepEqual(posts[2], { action: "cancel_payment", payload: { paymentId: first.id } });
+
+      await page.getByRole("button", { name: t.viewMatrix }).click();
+      await page.getByText("½").first().waitFor();
+      await page.waitForTimeout(250);
+      await page.screenshot({ path: `${shots}/grid-part-${lang}-${width}.png` });
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  },
+  async "the expense box also stays on a phone's screen"() {
+    const { page } = await openCloud({ width: 390 });
+    await page.locator("nav").last().getByRole("button").nth(1).click();
+    await page.getByRole("button", { name: translations.fr.expenses.addExpense }).first().click();
+    await page.getByRole("dialog").waitFor();
+    await onScreen(page, "expense");
+    await page.close();
+  },
+  async "a new fee asks which month it starts from"() {
+    for (const lang of ["fr", "ar", "en"]) {
+      const { page, posts, errors, state } = await openCloud({ lang, width: lang === "ar" ? 390 : 1280 });
+      const t = translations[lang];
+      await page.getByRole("button", { name: t.nav.settings }).last().click();
+      const box = page.getByLabel(t.settings.customFee + " — ").first();
+      await box.waitFor();
+      const old = Number(await box.inputValue());
+      await box.fill(String(old + 50));
+      await page.keyboard.press("Tab");
+      await page.getByRole("button", { name: t.settings.feeApply }).waitFor();
+      assert.equal(posts.length, 0, "nothing is saved before the month is confirmed");
+      const months = page.locator("select", { has: page.locator(`option[value="${state.buildings[0].startMonth}"]`) }).last();
+      const from = await months.inputValue();
+      await noOverflow(page, "settings " + lang);
+      await page.screenshot({ path: `${shots}/fee-${lang}.png` });
+      await page.getByRole("button", { name: t.settings.feeApply }).click();
+      await page.getByRole("button", { name: t.settings.feeApply }).waitFor({ state: "detached" });
+      assert.equal(posts[0].action, "update_apartment");
+      assert.equal(posts[0].payload.feeFrom, from);
+      assert.equal(posts[0].payload.apartment.monthlyFee, old + 50);
+      assert.deepEqual(posts[0].payload.apartment.feeHistory.map((p) => p.fee), [old]);
+      assert.equal(Number(await box.inputValue()), old + 50);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  },
+  async "a resident sees what is left, on the portal and on the receipt"() {
+    const seed = createSeedData();
+    const building = seed.buildings[0];
+    const late = seed.apartments.find((a) => a.buildingId === building.id && !seed.payments.some((p) => p.apartmentId === a.id));
+    const monthKey = [...new Set(seed.payments.map((p) => p.monthKey))].sort().at(-1);
+    const partial = { ...seed.payments[0], id: "pay-part", apartmentId: late.id, monthKey, amount: 100, receiptNumber: "REC-PART", note: "" };
+    const month = { due: late.monthlyFee, paidToDate: 100, remaining: late.monthlyFee - 100 };
+    const own = (list) => list.filter((x) => x.buildingId === building.id);
+    for (const lang of ["fr", "ar", "en"]) {
+      const page = await browser.newPage({ viewport: { width: 390, height: 850 } });
+      page.setDefaultTimeout(6000);
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.addInitScript((l) => localStorage.setItem("syndicsahl_data_v1:locale", l), lang);
+      await page.route("**/api/public/**", (r) => r.fulfill({ json: {
+        mode: "neon", building, apartments: own(seed.apartments), payments: [...own(seed.payments), partial], expenses: [],
+        announcements: [], tickets: [], viewerRole: "tenant", viewerApartmentId: late.id,
+      } }));
+      await page.route("**/api/receipt/**", (r) => r.fulfill({ json: {
+        mode: "neon", viewerRole: "tenant", month, payment: partial, building,
+        apartment: { id: late.id, unitLabel: late.unitLabel, residentName: late.residentName },
+      } }));
+      const t = translations[lang];
+      await page.goto(origin + "/r/" + building.shareSlug);
+      await page.getByText(t.payments.stillOwed).waitFor();
+      await page.waitForTimeout(1700);
+      await noOverflow(page, "portal " + lang);
+      await page.screenshot({ path: `${shots}/portal-part-${lang}.png`, fullPage: true });
+      await page.goto(origin + "/receipt/pay-part");
+      await page.getByText(t.receipt.monthLeft).waitFor();
+      await noOverflow(page, "receipt " + lang);
+      await page.waitForTimeout(1700);
+      await page.screenshot({ path: `${shots}/receipt-part-${lang}.png`, fullPage: true });
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
   },
   async "a cancellation the server refuses comes back on screen"() {
     const { page, posts } = await openCloud({ respond: () => ({ status: 500, json: { error: "Internal server error" } }) });

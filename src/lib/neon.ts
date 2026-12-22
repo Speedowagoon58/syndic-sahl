@@ -79,6 +79,7 @@ export async function ensureNeonSchema(): Promise<void> {
             resident_name text not null default '',
             phone text not null default '',
             monthly_fee numeric(12, 2) not null default 200,
+            fee_history jsonb not null default '[]'::jsonb,
             billing_cycle text not null default 'monthly',
             active boolean not null default true,
             sort_order integer not null default 1
@@ -161,7 +162,9 @@ export async function ensureNeonSchema(): Promise<void> {
 
       // Wave 3: Legacy apartment column upgrade + tables referencing syndic_apartments
       await Promise.all([
-        sql`alter table syndic_apartments add column if not exists billing_cycle text not null default 'monthly'`,
+        sql`alter table syndic_apartments
+          add column if not exists billing_cycle text not null default 'monthly',
+          add column if not exists fee_history jsonb not null default '[]'::jsonb`,
         sql`
           create table if not exists syndic_payments (
             id text primary key,
@@ -172,8 +175,7 @@ export async function ensureNeonSchema(): Promise<void> {
             method text not null default 'cash',
             receipt_number text not null,
             note text not null default '',
-            paid_at timestamptz not null default now(),
-            unique (apartment_id, month_key)
+            paid_at timestamptz not null default now()
           )
         `,
         sql`
@@ -216,6 +218,9 @@ export async function ensureNeonSchema(): Promise<void> {
       // Wave 4: Indexes and additive migrations
       await Promise.all([
         sql`create index if not exists idx_syndic_apt_building on syndic_apartments(building_id, sort_order)`,
+        // A month can be paid in several parts. insertReceipts, not a constraint, prevents paying it twice.
+        sql`alter table syndic_payments drop constraint if exists syndic_payments_apartment_id_month_key_key`,
+        sql`create index if not exists idx_syndic_pay_apartment on syndic_payments(apartment_id, month_key)`,
         sql`create index if not exists idx_syndic_pay_building on syndic_payments(building_id, month_key)`,
         // Data written before this rule may hold duplicates; that must never stop the app from starting.
         sql`create unique index if not exists idx_syndic_pay_receipt on syndic_payments(building_id, receipt_number)`
@@ -283,7 +288,7 @@ export async function seedNeonDatabase(
         ) values (
           ${p.id}, ${p.buildingId}, ${p.apartmentId}, ${p.monthKey}, ${p.amount},
           ${p.method}, ${p.receiptNumber}, ${p.note}, ${p.paidAt}
-        ) on conflict (apartment_id, month_key) do nothing
+        ) on conflict do nothing
       `
     ),
     ...seed.expenses.map(
