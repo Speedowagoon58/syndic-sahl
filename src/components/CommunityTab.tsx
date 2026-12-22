@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { formatDateShort } from "@/lib/calculations";
-import { compressImageToDataUrl } from "@/lib/image";
+import { readChosenPhoto } from "@/lib/image";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import { ReceiptLightbox } from "@/components/ReceiptLightbox";
 import type {
@@ -215,6 +215,7 @@ export function CommunityTab() {
     toggleAnnouncementPin,
     deleteAnnouncement,
     createTicket,
+    showToast,
   } = useApp();
 
   const [showAnnForm, setShowAnnForm] = useState(false);
@@ -281,10 +282,8 @@ export function CommunityTab() {
   };
 
   const handleTicketPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const compressed = await compressImageToDataUrl(file);
-    setTktPhoto(compressed);
+    const photo = await readChosenPhoto(e, () => showToast(t.common.photoUnreadable));
+    if (photo) setTktPhoto(photo);
   };
 
   const handleCreateTicket = async (e: React.FormEvent) => {
@@ -422,9 +421,9 @@ export function CommunityTab() {
               return (
                 <div
                   key={ann.id}
-                  className="flex flex-wrap items-start justify-between gap-4 p-5"
+                  className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between"
                 >
-                  <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="min-w-0 space-y-1.5 sm:flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {ann.pinned && (
                         <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">

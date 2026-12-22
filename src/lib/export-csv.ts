@@ -1,6 +1,7 @@
 import {
   computeApartmentArrears,
   formatDateShort,
+  getLocalDateKey,
   formatMonthLabel,
   normalizeBillingCycle,
 } from "./calculations";
@@ -211,7 +212,7 @@ export function exportPaymentsCsv(
   locale: Locale
 ): void {
   const csv = buildPaymentsCsv(apartments, payments, locale);
-  const dateTag = new Date().toISOString().slice(0, 10);
+  const dateTag = getLocalDateKey();
   triggerDownload(
     `${slugFilePart(building)}-paiements-${dateTag}.csv`,
     csv,
@@ -233,7 +234,7 @@ export function exportArrearsCsv(
     upToMonthKey,
     locale
   );
-  const dateTag = new Date().toISOString().slice(0, 10);
+  const dateTag = getLocalDateKey();
   triggerDownload(
     `${slugFilePart(building)}-impayes-${dateTag}.csv`,
     csv,
@@ -247,7 +248,7 @@ export function exportExpensesCsv(
   locale: Locale
 ): void {
   const csv = buildExpensesCsv(expenses, locale);
-  const dateTag = new Date().toISOString().slice(0, 10);
+  const dateTag = getLocalDateKey();
   triggerDownload(
     `${slugFilePart(building)}-depenses-${dateTag}.csv`,
     csv,
@@ -255,23 +256,53 @@ export function exportExpensesCsv(
   );
 }
 
-export function exportBuildingBackupJson(params: {
+/** Photos arrive as links that expire, so a backup must hold the pictures themselves. */
+async function embedPhoto(url: string | null | undefined): Promise<string | null> {
+  if (!url || url.startsWith("data:")) return url || null;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("photo_unavailable");
+  const blob = await res.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** Downloads the building's full backup; resolves to the number of photos that could not be included. */
+export async function exportBuildingBackupJson(params: {
   building: Building;
   apartments: Apartment[];
   payments: Payment[];
   expenses: Expense[];
   announcements: BuildingAnnouncement[];
   tickets: MaintenanceTicket[];
-}): void {
-  const dateTag = new Date().toISOString().slice(0, 10);
+}): Promise<number> {
+  let missingPhotos = 0;
+  const photo = (url: string | null | undefined) =>
+    embedPhoto(url).catch(() => {
+      missingPhotos += 1;
+      return null;
+    });
+  // one at a time: a year of invoices must not saturate a phone's connection
+  const expenses: Expense[] = [];
+  for (const e of params.expenses) expenses.push({ ...e, receiptPhotoUrl: await photo(e.receiptPhotoUrl) });
+  const tickets: MaintenanceTicket[] = [];
+  for (const k of params.tickets) tickets.push({ ...k, photoUrl: await photo(k.photoUrl) });
+  const dateTag = getLocalDateKey();
   const payload = {
     exportedAt: new Date().toISOString(),
     app: "SyndicSahl",
     ...params,
+    expenses,
+    tickets,
+    missingPhotos,
   };
   triggerDownload(
     `${slugFilePart(params.building)}-backup-${dateTag}.json`,
     JSON.stringify(payload, null, 2),
     "application/json;charset=utf-8;"
   );
+  return missingPhotos;
 }

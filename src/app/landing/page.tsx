@@ -17,7 +17,7 @@ import { useApp } from "@/context/AppContext";
 import { AuthControls } from "@/components/AuthControls";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { Reveal } from "@/components/Reveal";
-import { APP_NAME, APP_NAME_AR, PLANS } from "@/lib/config";
+import { APP_NAME, APP_NAME_AR, PLANS, SAMPLE_PORTAL_SLUG } from "@/lib/config";
 
 export default function LandingPage() {
   const { locale, theme, toggleTheme, t } = useApp();
@@ -105,11 +105,11 @@ export default function LandingPage() {
             </Link>
 
             <Link
-              href="/r/residence-atlas"
+              href={`/r/${SAMPLE_PORTAL_SLUG}`}
               className="ss-btn-press group inline-flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-4 py-2.5 text-xs font-medium text-zinc-800 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               <span>
-                {copy("معاينة رابط السكان (Résidence Atlas)", "Voir un exemple de lien résidents", "View a sample resident portal")}
+                {copy("معاينة نموذج لرابط السكان", "Voir un exemple de lien résidents", "View a sample resident portal")}
               </span>
               <ArrowUpRight className="h-3.5 w-3.5 text-zinc-400 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </Link>
@@ -127,7 +127,7 @@ export default function LandingPage() {
               </span>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-              {copy("لا حاجة لحسابات أو كلمات سر. رابط واحد في مجموعة واتساب يعرض الرصيد وصور فواتير الماء والكهرباء والحراسة.", "Aucun voisin ne veut télécharger une application pour son immeuble. Un simple lien Web affiche le solde et les photos des factures en direct.", "Residents can see the balance and invoice photos in real time through a simple web link.")}
+              {copy("لا حاجة لتحميل أي تطبيق. رابط واحد في مجموعة واتساب يعرض الرصيد وصور فواتير الماء والكهرباء والحراسة.", "Aucun voisin ne veut télécharger une application pour son immeuble. Un simple lien Web affiche le solde et les photos des factures en direct.", "Residents can see the balance and invoice photos in real time through a simple web link.")}
             </p>
           </div>
 
@@ -294,7 +294,7 @@ export default function LandingPage() {
               {copy("التطبيق", "Tableau de bord", "Dashboard")}
             </Link>
             <Link
-              href="/r/residence-atlas"
+              href={`/r/${SAMPLE_PORTAL_SLUG}`}
               className="hover:text-zinc-900 dark:hover:text-zinc-100"
             >
               {copy("بوابة السكان", "Portail résidents", "Resident portal")}

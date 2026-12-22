@@ -131,10 +131,10 @@ export function PaymentsTab() {
         );
         return { apt, payment, arrears };
       })
-      .filter(({ apt, payment }) => {
+      .filter(({ apt, payment, arrears }) => {
         if (viewMode === "monthly") {
           if (filter === "paid" && !payment) return false;
-          if (filter === "unpaid" && payment) return false;
+          if (filter === "unpaid" && (payment || !arrears.unpaidMonths.length)) return false;
         }
         if (!q) return true;
         return (
@@ -153,6 +153,13 @@ export function PaymentsTab() {
     search,
     viewMode,
   ]);
+
+  const unpaidCount = activeApartments.filter(
+    (apt) =>
+      apt.monthlyFee > 0 &&
+      selectedMonthKey >= activeBuilding.startMonth &&
+      !paymentLookup.has(`${apt.id}:${selectedMonthKey}`)
+  ).length;
 
   const collectionPct =
     summary.monthExpected > 0
@@ -430,7 +437,7 @@ export function PaymentsTab() {
                   {
                     id: "unpaid",
                     label: t.payments.filterUnpaid,
-                    count: summary.totalActiveUnits - summary.paidCount,
+                    count: unpaidCount,
                   },
                 ] as const
               ).map((f) => (
@@ -704,6 +711,10 @@ export function PaymentsTab() {
                                 </span>
                               )}
                             </div>
+                          ) : arrears.unpaidMonths.length === 0 ? (
+                            <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                              {t.payments.upToDate}
+                            </span>
                           ) : (
                             <div className="inline-flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400">
                               <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
@@ -777,7 +788,7 @@ export function PaymentsTab() {
                               >
                                 <span>{t.payments.markPaid}</span>
                               </button>
-                              <a
+                              {arrears.unpaidMonths.length > 0 && <a
                                 href={waUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -789,7 +800,7 @@ export function PaymentsTab() {
                                 <span className="hidden xl:inline">
                                   {t.payments.remindWa}
                                 </span>
-                              </a>
+                              </a>}
                             </>
                           )}
                         </div>
@@ -905,6 +916,11 @@ export function PaymentsTab() {
                   onChange={(e) => setPayAmount(Number(e.target.value))}
                   className="w-full rounded-lg border border-zinc-200 px-3 py-2 tabular-nums text-sm font-semibold text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                 />
+                {payAmount > 0 && payAmount < modalInfo.apt.monthlyFee && (
+                  <p role="status" className="mt-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                    {t.payments.belowFeeHint.replace("{fee}", formatMAD(modalInfo.apt.monthlyFee, locale))}
+                  </p>
+                )}
               </div>
 
               <div>

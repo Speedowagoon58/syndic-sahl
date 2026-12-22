@@ -18,6 +18,31 @@ export function getCurrentMonthKey(date: Date = new Date()): string {
   return `${year}-${month}`;
 }
 
+/** Local calendar day (YYYY-MM-DD). Avoids toISOString(), which shifts to UTC near midnight in Morocco. */
+export function getLocalDateKey(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+/** Reads a monthly fee. Zero is a real fee (an exempt lot); only an empty or invalid value falls back. */
+export function readFee(value: unknown, fallback: number): number {
+  const fee = typeof value === "string" ? (value.trim() ? Number(value) : NaN) : Number(value ?? NaN);
+  return Number.isFinite(fee) && fee >= 0 ? fee : fallback;
+}
+
+/** The current month in Morocco, whatever the server's clock is set to. */
+export function getMoroccoMonthKey(date: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Casablanca",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(date);
+  const read = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${read("year")}-${read("month")}`;
+}
+
 export function parseMonthKey(monthKey: string): { year: number; month: number } {
   const match = /^(\d{4})-(\d{2})$/.exec(monthKey);
   if (!match) {
@@ -96,7 +121,7 @@ export function computeApartmentArrears(
   upToMonthKey: string,
   buildingStartMonth: string
 ): { unpaidMonths: string[]; totalOwed: number } {
-  if (!apartment.active) {
+  if (!apartment.active || apartment.monthlyFee <= 0) {
     return { unpaidMonths: [], totalOwed: 0 };
   }
   const months = listMonthKeysBetween(buildingStartMonth, upToMonthKey);

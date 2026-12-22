@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --import ./scripts/ts-loader.mjs --test tests/core.test.ts"
+    "test": "node --import ./scripts/ts-loader.mjs --test tests/core.test.ts tests/workspace.test.ts",
+    "test:api": "node --import ./scripts/ts-loader.mjs tests/api-postgres.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.10.7",

@@ -36,6 +36,7 @@ export default function ReceiptPage() {
   const [cloudError, setCloudError] = useState<
     "none" | "auth_required" | "forbidden"
   >("none");
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     if (!hydrated || !paymentId) return;
@@ -73,12 +74,14 @@ export default function ReceiptPage() {
             apartment: json.apartment,
             viewerRole: json.viewerRole,
           });
+        } else {
+          setLoadFailed(true);
         }
         setCloudLoading(false);
       })
       .catch(() => {
         if (!active) return;
-        setCloudMode("local");
+        setLoadFailed(true);
         setCloudLoading(false);
       });
     return () => {
@@ -153,8 +156,17 @@ export default function ReceiptPage() {
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#F6F6F4] p-6 text-center dark:bg-[#09090B]">
         <div className="max-w-md rounded-xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-[#111113]">
           <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            {t.receipt.notFound}
+            {loadFailed ? t.portal.loadFailed : t.receipt.notFound}
           </p>
+          {loadFailed && (
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="me-2 mt-4 rounded-lg border border-zinc-200 px-3.5 py-2 text-xs font-medium text-zinc-800 dark:border-zinc-700 dark:text-zinc-200"
+            >
+              {t.common.retryBtn}
+            </button>
+          )}
           <Link
             href="/"
             className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"

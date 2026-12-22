@@ -25,7 +25,8 @@ import { useApp } from "@/context/AppContext";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { AuthControls } from "@/components/AuthControls";
 import { LoadingScreen } from "@/components/LoadingScreen";
-import { APP_NAME, APP_NAME_AR } from "@/lib/config";
+import { APP_NAME, APP_NAME_AR, SAMPLE_PORTAL_SLUG } from "@/lib/config";
+import { createSeedData } from "@/lib/seed";
 import {
   computeApartmentArrears,
   computeBuildingSummary,
@@ -35,7 +36,7 @@ import {
   getCurrentMonthKey,
   shiftMonthKey,
 } from "@/lib/calculations";
-import { compressImageToDataUrl } from "@/lib/image";
+import { readChosenPhoto } from "@/lib/image";
 import { ReceiptLightbox } from "@/components/ReceiptLightbox";
 import type {
   AnnouncementCategory,
@@ -98,8 +99,11 @@ export default function PublicResidentPortalPage() {
   const params = useParams<{ slug: string }>();
   const slug = typeof params?.slug === "string" ? params.slug : "";
 
-  const { hydrated, data, locale, theme, toggleTheme, t, createTicket } =
+  const { hydrated, data: workspace, locale, theme, toggleTheme, t, createTicket } =
     useApp();
+  // The public sample linked from the landing page: made-up data, nothing is fetched or saved.
+  const isSample = slug === SAMPLE_PORTAL_SLUG;
+  const data = useMemo(() => (isSample ? createSeedData() : workspace), [isSample, workspace]);
 
   const [monthKey, setMonthKey] = useState<string>(() => getCurrentMonthKey());
   const [pinInput, setPinInput] = useState("");
@@ -125,6 +129,7 @@ export default function PublicResidentPortalPage() {
   );
   const [cloudData, setCloudData] = useState<CloudPortalPayload | null>(null);
   const [cloudNotFound, setCloudNotFound] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [cloudAuthGate, setCloudAuthGate] = useState<{
     kind: "auth_required" | "access_denied";
     buildingName: string;
@@ -181,9 +186,11 @@ export default function PublicResidentPortalPage() {
             viewerRole: json.viewerRole,
             viewerApartmentId: json.viewerApartmentId ?? null,
           });
+          return;
         }
+        setLoadFailed(true);
       } catch {
-        setCloudMode("local");
+        setLoadFailed(true);
       } finally {
         setCloudLoading(false);
       }
@@ -192,7 +199,7 @@ export default function PublicResidentPortalPage() {
   );
 
   useEffect(() => {
-    if (!hydrated || !slug) return;
+    if (!hydrated || !slug || isSample) return;
     let active = true;
     fetch(`/api/public/${encodeURIComponent(slug)}`)
       .then(async (res) => {
@@ -253,23 +260,25 @@ export default function PublicResidentPortalPage() {
             viewerRole: json.viewerRole,
             viewerApartmentId: json.viewerApartmentId ?? null,
           });
+        } else {
+          setLoadFailed(true);
         }
         setCloudLoading(false);
       })
       .catch(() => {
         if (!active) return;
-        setCloudMode("local");
+        setLoadFailed(true);
         setCloudLoading(false);
       });
 
     return () => {
       active = false;
     };
-  }, [hydrated, slug]);
+  }, [hydrated, isSample, slug]);
 
   const localBuilding = useMemo(
-    () => data.buildings.find((b) => b.shareSlug === slug) ?? null,
-    [data.buildings, slug]
+    () => (isSample ? data.buildings[0] : data.buildings.find((b) => b.shareSlug === slug)) ?? null,
+    [data.buildings, isSample, slug]
   );
 
   const building =
@@ -361,8 +370,25 @@ export default function PublicResidentPortalPage() {
     );
   }, [building, apartments, payments, expenses, monthKey]);
 
-  if (!hydrated || (cloudLoading && cloudMode === "unknown")) {
+  if (!hydrated || (!isSample && cloudLoading && cloudMode === "unknown")) {
     return <LoadingScreen locale={locale} statusText={t.common.loading} />;
+  }
+
+  if (loadFailed) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-[#F6F6F4] p-6 text-center dark:bg-[#09090B]">
+        <div role="alert" className="max-w-md rounded-xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-[#111113]">
+          <p className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">{t.portal.loadFailed}</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-5 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
+          >
+            {t.common.retryBtn}
+          </button>
+        </div>
+      </main>
+    );
   }
 
   if (cloudMode === "cloud" && cloudAuthGate) {
@@ -559,21 +585,26 @@ export default function PublicResidentPortalPage() {
         )
       : 0;
 
+  const lateLabel = (months: number) =>
+    `${months} ${months === 1 ? t.payments.monthLateSingular : t.payments.monthsLate}`;
+
   const showPortalToast = (msg: string) => {
     setPortalToast(msg);
     window.setTimeout(() => setPortalToast(null), 3500);
   };
 
   const handleIssuePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const compressed = await compressImageToDataUrl(file);
-    setIssuePhoto(compressed);
+    const photo = await readChosenPhoto(e, () => showPortalToast(t.common.photoUnreadable));
+    if (photo) setIssuePhoto(photo);
   };
 
   const handleIssueSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!issueTitle.trim()) return;
+    if (isSample) {
+      showPortalToast(t.portal.sampleNotice);
+      return;
+    }
     setIssueBusy(true);
 
     if (cloudMode === "cloud") {
@@ -636,6 +667,11 @@ export default function PublicResidentPortalPage() {
 
   return (
     <div className="min-h-screen bg-[#F6F6F4] pb-12 text-zinc-950 dark:bg-[#09090B] dark:text-zinc-100">
+      {isSample && (
+        <p className="bg-amber-100 px-4 py-2 text-center text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          {t.portal.sampleNotice}
+        </p>
+      )}
       <header className="border-b border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-[#111113]">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
@@ -764,7 +800,7 @@ export default function PublicResidentPortalPage() {
                 >
                   {viewerArrears.unpaidMonths.length === 0
                     ? t.payments.upToDate
-                    : `${viewerArrears.unpaidMonths.length} ${t.payments.monthsLate} (${formatMAD(
+                    : `${lateLabel(viewerArrears.unpaidMonths.length)} (${formatMAD(
                         viewerArrears.totalOwed,
                         locale
                       )})`}
@@ -911,6 +947,7 @@ export default function PublicResidentPortalPage() {
                 monthKey,
                 building.startMonth
               );
+              const nothingOwed = arrears.unpaidMonths.length === 0;
               return (
                 <div
                   key={apt.id}
@@ -933,7 +970,7 @@ export default function PublicResidentPortalPage() {
                     </div>
                     <span
                       className={`h-2 w-2 shrink-0 rounded-full ${
-                        isPaid ? "bg-emerald-600" : "bg-red-500"
+                        isPaid || nothingOwed ? "bg-emerald-600" : "bg-red-500"
                       }`}
                     />
                   </div>
@@ -945,16 +982,16 @@ export default function PublicResidentPortalPage() {
                   <div className="mt-1 flex items-center justify-between gap-1">
                     <p
                       className={`text-[11px] font-medium ${
-                        isPaid
+                        isPaid || nothingOwed
                           ? "text-emerald-700 dark:text-emerald-400"
                           : "text-red-600 dark:text-red-400"
                       }`}
                     >
                       {isPaid
                         ? t.payments.statusPaid
-                        : arrears.unpaidMonths.length > 0
-                        ? `${arrears.unpaidMonths.length} ${t.payments.monthsLate}`
-                        : t.payments.statusLate}
+                        : nothingOwed
+                        ? t.payments.upToDate
+                        : lateLabel(arrears.unpaidMonths.length)}
                     </p>
                     {canViewReceipt && monthPayment && (
                       <Link

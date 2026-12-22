@@ -36,6 +36,9 @@ export async function GET(
     }
 
     let viewerRole: string = "syndic";
+    // A resident whose account isn't linked to an apartment yet can't be told apart from a
+    // neighbour, so they see the receipt without the resident's name or the note.
+    let showResident = true;
     if (clerkActive && identity) {
       await Promise.all([
         claimUnownedLegacyBuildingsIfNeeded(sql, identity),
@@ -56,6 +59,7 @@ export async function GET(
         return NextResponse.json({ error: "forbidden" }, { status: 403 });
       }
       viewerRole = membership.role;
+      showResident = membership.role !== "tenant" || Boolean(membership.apartmentId);
     }
 
     const [bRows, aRows] = await Promise.all([
@@ -80,7 +84,7 @@ export async function GET(
         amount: Number(p.amount),
         method: String(p.method),
         receiptNumber: String(p.receipt_number),
-        note: String(p.note ?? ""),
+        note: showResident ? String(p.note ?? "") : "",
         paidAt: new Date(String(p.paid_at)).toISOString(),
       },
       building: {
@@ -92,7 +96,7 @@ export async function GET(
       apartment: {
         id: String(a.id),
         unitLabel: String(a.unit_label),
-        residentName: String(a.resident_name ?? ""),
+        residentName: showResident ? String(a.resident_name ?? "") : "",
       },
     });
   } catch (error) {

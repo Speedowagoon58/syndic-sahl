@@ -8,7 +8,7 @@ import { useApp } from "@/context/AppContext";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useAuthEnabled } from "@/components/AuthAvailability";
 import { AuthControls } from "@/components/AuthControls";
-import { isLifetimeExpiry, LIFETIME_EXPIRES_ISO, LIFETIME_TRIAL_DAYS, PLANS, TRIAL_DAYS } from "@/lib/config";
+import { isLifetimeExpiry, LIFETIME_TRIAL_DAYS, PLANS, TRIAL_DAYS } from "@/lib/config";
 import {
   formatDateShort,
   formatMAD,
@@ -20,10 +20,6 @@ import { LoadingScreen } from "@/components/LoadingScreen";
 import type { Building, PlatformAccessGrant, SubscriptionRequest } from "@/lib/types";
 
 type DirectoryAccount = { id: string; fullName: string; email: string; buildingIds: string[] };
-
-function computeFutureTrialIso(days = TRIAL_DAYS): string {
-  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-}
 
 function ClerkAdminGate({ children }: { children: React.ReactNode }) {
   const { isLoaded, isSignedIn } = useUser();
@@ -311,72 +307,22 @@ function AdminDashboardContent() {
   ).length;
   const estimatedArr = paidBuildingsCount * PLANS.annual.priceMAD;
 
-  const handleApprove = (req: SubscriptionRequest) => {
-    const months = PLANS[req.plan].months;
-    const expires = new Date();
-    expires.setMonth(expires.getMonth() + months);
-    const expiresIso = expires.toISOString();
-
-    adminApproveRequest(req.id);
-    if (!data.buildings.some((b) => b.id === req.buildingId)) {
-      adminActivateBuilding(req.buildingId, months);
-    }
-
-    if (globalRequests) {
-      setGlobalRequests((prev) =>
-        prev
-          ? prev.map((r) =>
-              r.id === req.id ? { ...r, status: "approved" } : r
-            )
-          : prev
-      );
-    }
-    if (globalBuildings) {
-      setGlobalBuildings((prev) =>
-        prev
-          ? prev.map((b) =>
-              b.id === req.buildingId
-                ? { ...b, planStatus: "active", planExpiresAt: expiresIso }
-                : b
-            )
-          : prev
-      );
+  /** Runs one founder action at a time, then reloads what the server saved. */
+  const run = async (action: () => Promise<boolean>) => {
+    if (lifetimeBusy) return;
+    setLifetimeBusy(true);
+    try {
+      if (await action()) setAdminReload((n) => n + 1);
+    } finally {
+      setLifetimeBusy(false);
     }
   };
 
-  const handleReject = (reqId: string) => {
-    adminRejectRequest(reqId);
-    if (globalRequests) {
-      setGlobalRequests((prev) =>
-        prev
-          ? prev.map((r) =>
-              r.id === reqId ? { ...r, status: "rejected" } : r
-            )
-          : prev
-      );
-    }
-  };
-
-  const handleActivateBuilding = (buildingId: string, months: number) => {
-    const expires = new Date();
-    expires.setMonth(expires.getMonth() + months);
-    const expiresIso = months === 1200 ? LIFETIME_EXPIRES_ISO : expires.toISOString();
-    adminActivateBuilding(buildingId, months);
-    if (globalBuildings) {
-      setGlobalBuildings((prev) =>
-        prev
-          ? prev.map((b) =>
-              b.id === buildingId
-                ? { ...b, planStatus: "active", planExpiresAt: expiresIso }
-                : b
-            )
-          : prev
-      );
-    }
-  };
+  const handleApprove = (req: SubscriptionRequest) => run(() => adminApproveRequest(req.id));
+  const handleReject = (reqId: string) => run(() => adminRejectRequest(reqId));
 
   async function applyLifetime() {
-    if (!pendingLifetime || lifetimeBusy || !cloudConnected || !isFounder) return;
+    if (!pendingLifetime || lifetimeBusy) return;
     const { buildingId, userId, months } = pendingLifetime;
     if (userId !== (selectedSyndic?.id ?? null) ||
         (selectedSyndic && !selectedSyndic.buildingIds.includes(buildingId))) {
@@ -384,10 +330,11 @@ function AdminDashboardContent() {
       return;
     }
     if (!userId) {
-      handleActivateBuilding(buildingId, 1200);
+      await run(() => adminActivateBuilding(buildingId, months ?? 1200));
       setPendingLifetime(null);
       return;
     }
+    if (!cloudConnected || !isFounder) return;
     setLifetimeBusy(true);
     try {
       const response = await fetch("/api/admin/syndics", {
@@ -421,46 +368,22 @@ function AdminDashboardContent() {
     }
   }
 
-  const handleExpireBuilding = (buildingId: string) => {
-    const pastIso = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
-    adminSetBuildingExpired(buildingId);
-    if (globalBuildings) {
-      setGlobalBuildings((prev) =>
-        prev
-          ? prev.map((b) =>
-              b.id === buildingId
-                ? {
-                    ...b,
-                    planStatus: "expired",
-                    trialEndsAt: pastIso,
-                    planExpiresAt: pastIso,
-                  }
-                : b
-            )
-          : prev
-      );
-    }
+  const handleExpireBuilding = (b: Building) => {
+    if (!window.confirm(directoryLabel(
+      `Bloquer « ${b.name} » maintenant ? L'essai ou l'abonnement s'arrête et le syndic ne pourra plus rien enregistrer.`,
+      `إيقاف « ${b.name} » الآن؟ ستنتهي التجربة أو الاشتراك ولن يتمكن السانديك من تسجيل أي شيء.`,
+      `Block “${b.name}” now? Its trial or subscription ends and the syndic can no longer record anything.`
+    ))) return;
+    void run(() => adminSetBuildingExpired(b.id));
   };
 
-  const handleRestoreTrial = (buildingId: string) => {
-    const futureIso = computeFutureTrialIso(TRIAL_DAYS);
-    adminRestoreBuildingTrial(buildingId);
-    if (globalBuildings) {
-      setGlobalBuildings((prev) =>
-        prev
-          ? prev.map((b) =>
-              b.id === buildingId
-                ? {
-                    ...b,
-                    planStatus: "trial",
-                    trialEndsAt: futureIso,
-                    planExpiresAt: null,
-                  }
-                : b
-            )
-          : prev
-      );
-    }
+  const handleRestoreTrial = (b: Building) => {
+    if (b.planStatus === "active" && !window.confirm(directoryLabel(
+      `« ${b.name} » a un abonnement payé. Le remplacer par un essai de ${TRIAL_DAYS} jours ?`,
+      `لدى « ${b.name} » اشتراك مؤدى. هل تريد تعويضه بتجربة لمدة ${TRIAL_DAYS} يوماً؟`,
+      `“${b.name}” has a paid subscription. Replace it with a ${TRIAL_DAYS}-day trial?`
+    ))) return;
+    void run(() => adminRestoreBuildingTrial(b.id));
   };
 
   const handleGrantAccess = async (e: React.FormEvent) => {
@@ -1079,7 +1002,7 @@ function AdminDashboardContent() {
                     <button
                       type="button"
                       disabled={b.planStatus === "active" && isLifetimeExpiry(b.planExpiresAt)}
-                      onClick={() => handleRestoreTrial(b.id)}
+                      onClick={() => handleRestoreTrial(b)}
                       className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                     >
                       {t.admin.extendTrial30}
@@ -1087,9 +1010,7 @@ function AdminDashboardContent() {
                     <button
                       type="button"
                       disabled={b.planStatus === "active" && isLifetimeExpiry(b.planExpiresAt)}
-                      onClick={() => selectedSyndic
-                        ? setPendingLifetime({ buildingId: b.id, userId: selectedSyndic.id, months: 12 })
-                        : handleActivateBuilding(b.id, 12)}
+                      onClick={() => setPendingLifetime({ buildingId: b.id, userId: selectedSyndic?.id ?? null, months: 12 })}
                       className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
                     >
                       {t.admin.activateYear}
@@ -1097,16 +1018,14 @@ function AdminDashboardContent() {
                     <button
                       type="button"
                       disabled={b.planStatus === "active" && isLifetimeExpiry(b.planExpiresAt)}
-                      onClick={() => selectedSyndic
-                        ? setPendingLifetime({ buildingId: b.id, userId: selectedSyndic.id, months: 6 })
-                        : handleActivateBuilding(b.id, 6)}
+                      onClick={() => setPendingLifetime({ buildingId: b.id, userId: selectedSyndic?.id ?? null, months: 6 })}
                       className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                     >
                       {t.admin.activateSixMonths}
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleExpireBuilding(b.id)}
+                      onClick={() => handleExpireBuilding(b)}
                       className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-red-400"
                     >
                       {t.admin.markExpired}

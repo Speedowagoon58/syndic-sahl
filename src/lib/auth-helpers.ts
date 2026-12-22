@@ -44,6 +44,27 @@ export function isFounderIdentity(
   return identity.emails.some((email) => founderSet.has(email));
 }
 
+/**
+ * Lowercased emails the account has proven it owns, primary first. Unverified addresses must
+ * never grant anything: anyone can type someone else's address into their own account.
+ */
+export function listVerifiedEmails(
+  primaryId: string | null,
+  emails: readonly {
+    id: string;
+    emailAddress: string;
+    verification?: { status: string } | null;
+  }[]
+): string[] {
+  const verified = emails.filter((e) => e.verification?.status === "verified");
+  const primary = verified.filter((e) => e.id === primaryId);
+  return Array.from(
+    new Set(
+      [...primary, ...verified].map((e) => e.emailAddress.trim().toLowerCase()).filter(Boolean)
+    )
+  );
+}
+
 export function normalizeMemberRole(value: unknown): MemberRole {
   const raw = String(value ?? "").trim().toLowerCase();
   if (raw === "syndic") return "syndic";

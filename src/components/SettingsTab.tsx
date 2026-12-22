@@ -29,6 +29,7 @@ import {
   computeBuildingSummary,
   formatDateTimeShort,
   normalizeBillingCycle,
+  readFee,
 } from "@/lib/calculations";
 import {
   exportArrearsCsv,
@@ -79,9 +80,7 @@ function parseCsvLinesToUnits(
     if (!unitLabel) continue;
     const residentName = parts[1] || "";
     const phone = parts[2] || "";
-    const parsedFee = parts[3] ? Number(parts[3].replace(/[^\d.]/g, "")) : NaN;
-    const monthlyFee =
-      !Number.isNaN(parsedFee) && parsedFee > 0 ? parsedFee : defaultFee;
+    const monthlyFee = readFee((parts[3] ?? "").replace(/[^\d.]/g, ""), defaultFee);
     const billingCycle = normalizeBillingCycle(parts[4]);
 
     units.push({ unitLabel, residentName, phone, monthlyFee, billingCycle });
@@ -158,6 +157,7 @@ export function SettingsTab() {
   const [newCycle, setNewCycle] = useState<BillingCycle>("monthly");
 
   const [showBulk, setShowBulk] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
   const [bulkPrefix, setBulkPrefix] = useState("Apt");
   const [bulkStart, setBulkStart] = useState(buildingApartments.length + 1);
   const [bulkCount, setBulkCount] = useState(5);
@@ -204,7 +204,7 @@ export function SettingsTab() {
       name: name.trim() || activeBuilding.name,
       complexName: complexName.trim(),
       city: city.trim(),
-      defaultMonthlyFee: Number(defaultFee) || 200,
+      defaultMonthlyFee: readFee(defaultFee, activeBuilding.defaultMonthlyFee),
       openingBalance: Number(openingBalance) || 0,
       startMonth,
       rib: rib.trim(),
@@ -220,7 +220,7 @@ export function SettingsTab() {
       unitLabel: newLabel,
       residentName: newResident,
       phone: newPhone,
-      monthlyFee: Number(newFee) || activeBuilding.defaultMonthlyFee,
+      monthlyFee: readFee(newFee, activeBuilding.defaultMonthlyFee),
       billingCycle: newCycle,
     });
     if (ok) {
@@ -767,7 +767,8 @@ export function SettingsTab() {
                   min={0}
                   defaultValue={apt.monthlyFee}
                   onBlur={(e) => {
-                    const val = Number(e.target.value);
+                    const val = readFee(e.target.value, apt.monthlyFee);
+                    e.target.value = String(val);
                     if (val !== apt.monthlyFee) {
                       updateApartment(apt.id, { monthlyFee: val });
                     }
@@ -1167,20 +1168,24 @@ export function SettingsTab() {
             </button>
             <button
               type="button"
-              onClick={() =>
-                exportBuildingBackupJson({
+              disabled={backupBusy}
+              onClick={async () => {
+                setBackupBusy(true);
+                const missingPhotos = await exportBuildingBackupJson({
                   building: activeBuilding,
                   apartments: buildingApartments,
                   payments: buildingPayments,
                   expenses: buildingExpenses,
                   announcements: buildingAnnouncements,
                   tickets: buildingTickets,
-                })
-              }
+                });
+                setBackupBusy(false);
+                if (missingPhotos > 0) showToast(t.settings.backupPhotosMissing);
+              }}
               className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
             >
               <FileJson className="h-3.5 w-3.5" />
-              <span>{t.settings.exportBackupJson}</span>
+              <span>{backupBusy ? t.common.loading : t.settings.exportBackupJson}</span>
             </button>
           </div>
         </div>
@@ -1259,6 +1264,8 @@ export function SettingsTab() {
             {t.settings.demoToolsTitle}
           </h3>
           <div className="mt-3 flex flex-wrap gap-2">
+            {/* These act on this browser's sample data only; real buildings are managed in /admin. */}
+            {!cloudConnected && (<>
             <button
               type="button"
               onClick={() => adminSetBuildingExpired(activeBuilding.id)}
@@ -1283,6 +1290,7 @@ export function SettingsTab() {
               <RotateCcw className="h-3.5 w-3.5 text-zinc-400" />
               <span>{t.settings.resetDemo}</span>
             </button>
+            </>)}
 
             <Link
               href="/admin"

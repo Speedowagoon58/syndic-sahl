@@ -22,7 +22,7 @@ import {
   formatMAD,
   getBuildingReferenceCode,
 } from "@/lib/calculations";
-import { compressImageToDataUrl } from "@/lib/image";
+import { readChosenPhoto } from "@/lib/image";
 import {
   buildUpgradeConfirmationMessage,
   buildWhatsAppUrl,
@@ -57,10 +57,8 @@ export function SubscriptionTab() {
   };
 
   const handleProofUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const compressed = await compressImageToDataUrl(file);
-    setProofUrl(compressed);
+    const photo = await readChosenPhoto(e, () => showToast(t.common.photoUnreadable));
+    if (photo) setProofUrl(photo);
   };
 
   const handleSubmit = (e: React.FormEvent) => {

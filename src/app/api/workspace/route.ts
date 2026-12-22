@@ -17,11 +17,22 @@ import {
   normalizeMemberRole,
   type AuthenticatedClerkIdentity,
 } from "@/lib/auth-server";
-import { LIFETIME_EXPIRES_ISO, LIFETIME_TRIAL_DAYS, TRIAL_DAYS } from "@/lib/config";
-import { normalizeBillingCycle } from "@/lib/calculations";
+import { LIFETIME_EXPIRES_ISO, LIFETIME_TRIAL_DAYS, PLANS, TRIAL_DAYS } from "@/lib/config";
+import { categories as EXPENSE_CATEGORIES } from "@/lib/allocation";
+import { getBuildingReferenceCode, normalizeBillingCycle } from "@/lib/calculations";
 import { ensureNeonSchema, getSql, seedNeonDatabase } from "@/lib/neon";
 import { ensureJoinCode } from "@/lib/join-code-server";
+import { photoLink } from "@/lib/photo-links";
 import { isValidRasterImageDataUrl } from "@/lib/security";
+import {
+  isDateKey,
+  isMonthKey,
+  isoOrNow,
+  readNumber,
+  readText,
+  readUnits,
+} from "@/lib/workspace-input";
+import { mapApartment, mapExpense, mapPayment, mapSubscriptionRequest } from "@/lib/workspace-rows";
 import type {
   AnnouncementCategory,
   Apartment,
@@ -179,6 +190,7 @@ function mapAnnouncement(row: Record<string, unknown>): BuildingAnnouncement {
 
 function mapTicket(
   row: Record<string, unknown>,
+  origin: string,
   includeEmail = true
 ): MaintenanceTicket {
   const rawCat = String(row.category ?? "autre") as TicketCategory;
@@ -194,7 +206,7 @@ function mapTicket(
     description: String(row.description ?? ""),
     category: TICKET_CATEGORIES.has(rawCat) ? rawCat : "autre",
     status: TICKET_STATUSES.has(rawStatus) ? rawStatus : "open",
-    photoUrl: row.photo_url ? String(row.photo_url) : null,
+    photoUrl: row.photo_url || row.has_photo ? photoLink(origin, "ticket", String(row.id)) : null,
     adminNote: String(row.admin_note ?? ""),
     createdAt: new Date(String(row.created_at)).toISOString(),
     updatedAt: new Date(String(row.updated_at)).toISOString(),
@@ -213,6 +225,32 @@ function mapAuditLog(row: Record<string, unknown>): AuditLogEntry {
     summary: String(row.summary ?? ""),
     createdAt: new Date(String(row.created_at)).toISOString(),
   };
+}
+
+/** Says what changed in a building's settings, so a new RIB or opening balance leaves a trace. */
+function describeBuildingChanges(before: Record<string, unknown>, after: {
+  name: string;
+  city: string;
+  defaultMonthlyFee: number;
+  openingBalance: number;
+  startMonth: string;
+  rib: string;
+  sharePin: string;
+  showNames: boolean;
+}): string {
+  const changes: string[] = [];
+  const note = (label: string, from: unknown, to: unknown) => {
+    if (String(from ?? "") !== String(to)) changes.push(`${label} : ${String(from ?? "") || "—"} → ${String(to) || "—"}`);
+  };
+  note("RIB", before.rib, after.rib);
+  note("Solde initial", Number(before.opening_balance), after.openingBalance);
+  note("Cotisation", Number(before.default_monthly_fee), after.defaultMonthlyFee);
+  note("Mois de départ", before.start_month, after.startMonth);
+  note("Nom", before.name, after.name);
+  note("Ville", before.city, after.city);
+  note("Noms visibles", before.show_names_publicly ? "oui" : "non", after.showNames ? "oui" : "non");
+  if (String(before.share_pin ?? "") !== after.sharePin) changes.push("Code PIN modifié");
+  return changes.join(" • ") || after.name;
 }
 
 async function writeAuditLog(
@@ -246,7 +284,8 @@ async function writeAuditLog(
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const origin = new URL(request.url).origin;
   const clerkActive = isClerkServerConfigured();
   const identity = clerkActive ? await getAuthenticatedClerkIdentity() : null;
 
@@ -268,25 +307,36 @@ export async function GET() {
         activateMatchingInvites(sql, identity),
       ]);
 
-      const [emailMatchRows, ownedRows, accessGrant] = await Promise.all([
+      const [emailMatchRows, ownedRows, accessGrant, joinRequestRows] = await Promise.all([
         identity.emails.length > 0
           ? sql`
-              select building_id, role from syndic_memberships
+              select building_id, role, apartment_id from syndic_memberships
               where status not in ('revoked', 'pending')
                 and (clerk_user_id = ${identity.userId} or lower(email) = any(${identity.emails}))
             `
           : sql`
-              select building_id, role from syndic_memberships
+              select building_id, role, apartment_id from syndic_memberships
               where status not in ('revoked', 'pending')
                 and clerk_user_id = ${identity.userId}
             `,
         sql`select id from syndic_buildings where owner_id = ${identity.userId}`,
         getIdentityAccessGrant(sql, identity),
+        // The caller's own join requests that a syndic hasn't approved yet.
+        sql`
+          select m.id, m.building_id, m.created_at, b.name as building_name, a.unit_label
+          from syndic_memberships m
+          join syndic_buildings b on b.id = m.building_id
+          left join syndic_apartments a on a.id = m.apartment_id
+          where m.status = 'pending' and m.clerk_user_id = ${identity.userId}
+          order by m.created_at desc
+        `,
       ]);
 
       const myRoles: Record<string, MemberRole> = {};
+      const myApartmentIds = new Set<string>();
       for (const m of emailMatchRows) {
         const bId = String(m.building_id);
+        if (m.apartment_id) myApartmentIds.add(String(m.apartment_id));
         const role = normalizeMemberRole(m.role);
         const prev = myRoles[bId];
         if (
@@ -310,15 +360,6 @@ export async function GET() {
         ownedBuildingsCount,
       });
 
-      // The caller's own join requests that a syndic hasn't approved yet.
-      const joinRequestRows = await sql`
-        select m.id, m.building_id, m.created_at, b.name as building_name, a.unit_label
-        from syndic_memberships m
-        join syndic_buildings b on b.id = m.building_id
-        left join syndic_apartments a on a.id = m.apartment_id
-        where m.status = 'pending' and m.clerk_user_id = ${identity.userId}
-        order by m.created_at desc
-      `;
       const joinRequests = joinRequestRows.map((r) => ({
         id: String(r.id),
         buildingId: String(r.building_id),
@@ -335,7 +376,7 @@ export async function GET() {
           canCreateBuilding,
           ownedBuildingsCount,
           accessGrant: safeGrant,
-        joinRequests,
+          joinRequests,
           user: {
             id: identity.userId,
             email: identity.primaryEmail,
@@ -363,11 +404,28 @@ export async function GET() {
           sql`select * from syndic_buildings where id = any(${authorizedIds}) order by created_at asc`,
           sql`select * from syndic_apartments where building_id = any(${authorizedIds}) order by sort_order asc`,
           sql`select * from syndic_payments where building_id = any(${authorizedIds}) order by paid_at desc`,
-          sql`select * from syndic_expenses where building_id = any(${authorizedIds}) order by expense_date desc, created_at desc`,
-          sql`select * from syndic_subscription_requests where building_id = any(${authorizedIds}) order by created_at desc`,
+          sql`
+            select id, building_id, category, amount, expense_date, description, created_at,
+                   coalesce(receipt_photo_url, '') <> '' as has_photo
+            from syndic_expenses where building_id = any(${authorizedIds})
+            order by expense_date desc, created_at desc
+          `,
+          adminBuildingIds.length > 0
+            ? sql`
+                select id, building_id, building_name, reference_code, plan, amount_mad, channel, note, status,
+                       created_at, coalesce(proof_photo_url, '') <> '' as has_photo
+                from syndic_subscription_requests where building_id = any(${adminBuildingIds})
+                order by created_at desc
+              `
+            : Promise.resolve([]),
           sql`select * from syndic_memberships where building_id = any(${authorizedIds}) order by created_at asc`,
           sql`select * from syndic_announcements where building_id = any(${authorizedIds}) order by pinned desc, created_at desc limit 100`,
-          sql`select * from syndic_tickets where building_id = any(${authorizedIds}) order by created_at desc limit 150`,
+          sql`
+            select id, building_id, apartment_id, unit_label, reporter_name, reporter_email, title, description,
+                   category, status, admin_note, created_at, updated_at, coalesce(photo_url, '') <> '' as has_photo
+            from syndic_tickets where building_id = any(${authorizedIds})
+            order by created_at desc limit 150
+          `,
           adminBuildingIds.length > 0
             ? sql`select * from syndic_audit_logs where building_id = any(${adminBuildingIds}) order by created_at desc limit 200`
             : Promise.resolve([]),
@@ -381,59 +439,34 @@ export async function GET() {
       }
       const buildings = bRows.map((b) => ({
         ...mapBuilding(b as Record<string, unknown>),
+        ...(isAdminOf(String(b.id)) ? {} : { sharePin: "" }),
         ownedByMe: owned.has(String(b.id)),
         complexName: owned.has(String(b.id)) ? String(b.complex_name ?? "") : undefined,
         joinCode: isAdminOf(String(b.id)) && b.join_code ? String(b.join_code) : undefined,
       }));
 
-      const apartments: Apartment[] = aRows.map((a) => ({
-        id: String(a.id),
-        buildingId: String(a.building_id),
-        unitLabel: String(a.unit_label),
-        residentName: String(a.resident_name ?? ""),
-        phone: String(a.phone ?? ""),
-        monthlyFee: Number(a.monthly_fee),
-        billingCycle: normalizeBillingCycle(a.billing_cycle),
-        active: Boolean(a.active),
-        sortOrder: Number(a.sort_order ?? 1),
-      }));
+      // Residents get their own apartment in full. For the others: no phone, no payment note,
+      // and a name only when the syndic chose to show names.
+      const namesShown = new Set(
+        bRows.filter((b) => b.show_names_publicly).map((b) => String(b.id))
+      );
+      const seesAll = (buildingId: string, apartmentId: string) =>
+        isAdminOf(buildingId) || myApartmentIds.has(apartmentId);
 
-      const payments: Payment[] = pRows.map((p) => ({
-        id: String(p.id),
-        buildingId: String(p.building_id),
-        apartmentId: String(p.apartment_id),
-        monthKey: String(p.month_key),
-        amount: Number(p.amount),
-        method: p.method as Payment["method"],
-        receiptNumber: String(p.receipt_number),
-        note: String(p.note ?? ""),
-        paidAt: new Date(String(p.paid_at)).toISOString(),
-      }));
-
-      const expenses: Expense[] = eRows.map((e) => ({
-        id: String(e.id),
-        buildingId: String(e.building_id),
-        category: e.category as Expense["category"],
-        amount: Number(e.amount),
-        expenseDate: String(e.expense_date),
-        description: String(e.description),
-        receiptPhotoUrl: e.receipt_photo_url ? String(e.receipt_photo_url) : null,
-        createdAt: new Date(String(e.created_at)).toISOString(),
-      }));
-
-      const subscriptionRequests: SubscriptionRequest[] = sRows.map((s) => ({
-        id: String(s.id),
-        buildingId: String(s.building_id),
-        buildingName: String(s.building_name),
-        referenceCode: String(s.reference_code),
-        plan: s.plan as SubscriptionRequest["plan"],
-        amountMAD: Number(s.amount_mad),
-        channel: s.channel as SubscriptionRequest["channel"],
-        proofPhotoUrl: s.proof_photo_url ? String(s.proof_photo_url) : null,
-        note: String(s.note ?? ""),
-        status: s.status as SubscriptionRequest["status"],
-        createdAt: new Date(String(s.created_at)).toISOString(),
-      }));
+      const apartments: Apartment[] = aRows.map((row) => {
+        const a = mapApartment(row);
+        return seesAll(a.buildingId, a.id)
+          ? a
+          : { ...a, phone: "", residentName: namesShown.has(a.buildingId) ? a.residentName : "" };
+      });
+      const payments: Payment[] = pRows.map((row) => {
+        const p = mapPayment(row);
+        return seesAll(p.buildingId, p.apartmentId) ? p : { ...p, note: "" };
+      });
+      const expenses: Expense[] = eRows.map((e) => mapExpense(e, origin));
+      const subscriptionRequests: SubscriptionRequest[] = sRows.map((s) =>
+        mapSubscriptionRequest(s, origin)
+      );
 
       const memberships: BuildingMembership[] = [];
       for (const raw of mRows) {
@@ -459,10 +492,13 @@ export async function GET() {
       const announcements = annRows.map((ann) =>
         mapAnnouncement(ann as Record<string, unknown>)
       );
-      const tickets = tktRows.map((tkt) => {
-        const bId = String(tkt.building_id);
-        const includeEmail = myRoles[bId] === "syndic" || myRoles[bId] === "assistant";
-        return mapTicket(tkt as Record<string, unknown>, includeEmail);
+      const tickets = tktRows.map((row) => {
+        const isAdmin = isAdminOf(String(row.building_id));
+        const ticket = mapTicket(row as Record<string, unknown>, origin, isAdmin);
+        const isOwn = identity.emails.includes(String(row.reporter_email ?? "").trim().toLowerCase());
+        return isAdmin || isOwn || namesShown.has(ticket.buildingId)
+          ? ticket
+          : { ...ticket, reporterName: "" };
       });
       const auditLogs = audRows.map((aud) =>
         mapAuditLog(aud as Record<string, unknown>)
@@ -499,59 +535,26 @@ export async function GET() {
         sql`select * from syndic_buildings order by created_at asc`,
         sql`select * from syndic_apartments order by sort_order asc`,
         sql`select * from syndic_payments order by paid_at desc`,
-        sql`select * from syndic_expenses order by expense_date desc, created_at desc`,
-        sql`select * from syndic_subscription_requests order by created_at desc`,
+        sql`
+          select *, coalesce(receipt_photo_url, '') <> '' as has_photo
+          from syndic_expenses order by expense_date desc, created_at desc
+        `,
+        sql`
+          select *, coalesce(proof_photo_url, '') <> '' as has_photo
+          from syndic_subscription_requests order by created_at desc
+        `,
         sql`select * from syndic_announcements order by pinned desc, created_at desc limit 100`,
         sql`select * from syndic_tickets order by created_at desc limit 150`,
         sql`select * from syndic_audit_logs order by created_at desc limit 200`,
       ]);
 
     const buildings = bRows.map((b) => ({ ...mapBuilding(b as Record<string, unknown>), complexName: String(b.complex_name ?? "") }));
-    const apartments: Apartment[] = aRows.map((a) => ({
-      id: String(a.id),
-      buildingId: String(a.building_id),
-      unitLabel: String(a.unit_label),
-      residentName: String(a.resident_name ?? ""),
-      phone: String(a.phone ?? ""),
-      monthlyFee: Number(a.monthly_fee),
-      billingCycle: normalizeBillingCycle(a.billing_cycle),
-      active: Boolean(a.active),
-      sortOrder: Number(a.sort_order ?? 1),
-    }));
-    const payments: Payment[] = pRows.map((p) => ({
-      id: String(p.id),
-      buildingId: String(p.building_id),
-      apartmentId: String(p.apartment_id),
-      monthKey: String(p.month_key),
-      amount: Number(p.amount),
-      method: p.method as Payment["method"],
-      receiptNumber: String(p.receipt_number),
-      note: String(p.note ?? ""),
-      paidAt: new Date(String(p.paid_at)).toISOString(),
-    }));
-    const expenses: Expense[] = eRows.map((e) => ({
-      id: String(e.id),
-      buildingId: String(e.building_id),
-      category: e.category as Expense["category"],
-      amount: Number(e.amount),
-      expenseDate: String(e.expense_date),
-      description: String(e.description),
-      receiptPhotoUrl: e.receipt_photo_url ? String(e.receipt_photo_url) : null,
-      createdAt: new Date(String(e.created_at)).toISOString(),
-    }));
-    const subscriptionRequests: SubscriptionRequest[] = sRows.map((s) => ({
-      id: String(s.id),
-      buildingId: String(s.building_id),
-      buildingName: String(s.building_name),
-      referenceCode: String(s.reference_code),
-      plan: s.plan as SubscriptionRequest["plan"],
-      amountMAD: Number(s.amount_mad),
-      channel: s.channel as SubscriptionRequest["channel"],
-      proofPhotoUrl: s.proof_photo_url ? String(s.proof_photo_url) : null,
-      note: String(s.note ?? ""),
-      status: s.status as SubscriptionRequest["status"],
-      createdAt: new Date(String(s.created_at)).toISOString(),
-    }));
+    const apartments: Apartment[] = aRows.map(mapApartment);
+    const payments: Payment[] = pRows.map(mapPayment);
+    const expenses: Expense[] = eRows.map((e) => mapExpense(e, origin));
+    const subscriptionRequests: SubscriptionRequest[] = sRows.map((s) =>
+      mapSubscriptionRequest(s, origin)
+    );
 
     return NextResponse.json({
       mode: "neon",
@@ -570,7 +573,7 @@ export async function GET() {
         mapAnnouncement(ann as Record<string, unknown>)
       ),
       tickets: tktRows.map((tkt) =>
-        mapTicket(tkt as Record<string, unknown>, true)
+        mapTicket(tkt as Record<string, unknown>, origin)
       ),
       auditLogs: audRows.map((aud) =>
         mapAuditLog(aud as Record<string, unknown>)
@@ -589,6 +592,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const origin = new URL(request.url).origin;
   const clerkActive = isClerkServerConfigured();
   const identity = clerkActive ? await getAuthenticatedClerkIdentity() : null;
 
@@ -711,10 +715,13 @@ export async function POST(request: Request) {
       }
 
       const userId = identity?.userId ?? null;
-      const units = Array.isArray(payload.apartments)
-        ? (payload.apartments as Apartment[])
-        : [];
-      const baseSlug = b.shareSlug.trim();
+      const units = readUnits(payload.apartments ?? []);
+      const fee = readNumber(b.defaultMonthlyFee);
+      const openingBalance = readNumber(b.openingBalance);
+      if (!units || fee === null || fee < 0 || openingBalance === null || !isMonthKey(b.startMonth)) {
+        return badRequest("invalid_building", "Valid numbers, start month and apartments are required");
+      }
+      const baseSlug = readText(b.shareSlug, 120);
       const slugTaken = await sql`
         select id from syndic_buildings where share_slug = ${baseSlug} limit 1
       `;
@@ -735,53 +742,49 @@ export async function POST(request: Request) {
         : new Date(Date.now() + trialDays * 86_400_000).toISOString();
       const serverPlanExpiresAt = isLifetimeGrant ? LIFETIME_EXPIRES_ISO : null;
 
-      await sql`
-        insert into syndic_buildings (
-          id, owner_id, name, complex_name, city, default_monthly_fee, opening_balance, start_month,
-          rib, share_slug, share_pin, show_names_publicly, plan_status,
-          trial_ends_at, plan_expires_at, created_at
-        ) values (
-          ${b.id}, ${userId}, ${b.name}, ${b.complexName?.trim() ?? ""}, ${b.city}, ${b.defaultMonthlyFee}, ${b.openingBalance}, ${b.startMonth},
-          ${b.rib}, ${finalSlug}, ${b.sharePin}, ${b.showNamesPublicly}, ${serverPlanStatus},
-          ${serverTrialEndsAt}, ${serverPlanExpiresAt}, ${b.createdAt}
-        ) on conflict (id) do nothing
-      `;
-
-      if (identity && accessGrant) {
-        await sql`
-          update syndic_access_grants
-          set clerk_user_id = ${identity.userId},
-              claimed_at = coalesce(claimed_at, now())
-          where id = ${accessGrant.id}
-        `;
-      }
-
-      if (identity) {
-        const ownerEmail = identity.primaryEmail || `${identity.userId}@clerk.local`;
-        const memId = `mem-${crypto.randomUUID().slice(0, 8)}`;
-        const token = crypto.randomUUID();
-        await sql`
+      // One statement: the owner's membership and the lots only exist if this request created the
+      // building. An id that is already taken must never attach the caller to that building.
+      const created = await sql`
+        with created as (
+          insert into syndic_buildings (
+            id, owner_id, name, complex_name, city, default_monthly_fee, opening_balance, start_month,
+            rib, share_slug, share_pin, show_names_publicly, plan_status,
+            trial_ends_at, plan_expires_at, created_at
+          ) values (
+            ${b.id}, ${userId}, ${readText(b.name, 120)}, ${b.complexName?.trim() ?? ""}, ${readText(b.city, 80)},
+            ${fee}, ${openingBalance}, ${b.startMonth},
+            ${readText(b.rib, 60)}, ${finalSlug}, ${readText(b.sharePin, 4)}, ${b.showNamesPublicly === true}, ${serverPlanStatus},
+            ${serverTrialEndsAt}, ${serverPlanExpiresAt}, ${isoOrNow(b.createdAt)}
+          ) on conflict (id) do nothing
+          returning id
+        ), member as (
           insert into syndic_memberships (
             id, building_id, email, clerk_user_id, role, display_name,
             invite_token, status, invited_by, accepted_at
-          ) values (
-            ${memId}, ${b.id}, ${ownerEmail}, ${identity.userId}, 'syndic',
-            ${identity.fullName}, ${token}, 'active', ${identity.userId}, now()
           )
-          on conflict (building_id, email) do nothing
-        `;
-      }
-
-      for (const a of units) {
-        if (!a?.id || !a?.unitLabel) continue;
-        await sql`
+          select ${`mem-${crypto.randomUUID().slice(0, 8)}`}, id,
+            ${identity?.primaryEmail || `${userId}@clerk.local`}, ${userId}, 'syndic',
+            ${identity?.fullName ?? ""}, ${crypto.randomUUID()}, 'active', ${userId}, now()
+          from created where ${Boolean(identity)}
+        ), lots as (
           insert into syndic_apartments (
             id, building_id, unit_label, resident_name, phone, monthly_fee, billing_cycle, active, sort_order
-          ) values (
-            ${a.id}, ${b.id}, ${a.unitLabel}, ${a.residentName}, ${a.phone},
-            ${a.monthlyFee}, ${normalizeBillingCycle(a.billingCycle)}, ${a.active}, ${a.sortOrder}
-          ) on conflict (id) do nothing
-        `;
+          )
+          select u.id, created.id, u.unit_label, u.resident_name, u.phone, u.monthly_fee, u.billing_cycle, u.active, u.sort_order
+          from created cross join jsonb_populate_recordset(null::syndic_apartments, ${JSON.stringify(units)}::jsonb) u
+          on conflict (id) do nothing
+        ), claimed as (
+          update syndic_access_grants
+          set clerk_user_id = ${userId}, claimed_at = coalesce(claimed_at, now())
+          where id = ${identity && accessGrant ? accessGrant.id : null} and exists (select 1 from created)
+        )
+        select id from created
+      `;
+      if (!created[0]) {
+        return NextResponse.json(
+          { mode: "error", ok: false, error: "building_exists", message: "Cet immeuble existe déjà. Actualisez la page." },
+          { status: 409 }
+        );
       }
       await writeAuditLog(sql, {
         buildingId: b.id,
@@ -807,7 +810,8 @@ export async function POST(request: Request) {
         !b.id?.trim() ||
         !b.name?.trim() ||
         !isNonNegativeFinite(b.defaultMonthlyFee) ||
-        !Number.isFinite(Number(b.openingBalance))
+        !Number.isFinite(Number(b.openingBalance)) ||
+        !isMonthKey(b.startMonth)
       ) {
         return badRequest("invalid_building", "Valid building id, name and numbers are required");
       }
@@ -818,18 +822,32 @@ export async function POST(request: Request) {
       if (!(await checkWritable(b.id))) {
         return subscriptionExpiredResponse();
       }
+      const next = {
+        name: readText(b.name, 120),
+        city: readText(b.city, 80),
+        defaultMonthlyFee: Number(b.defaultMonthlyFee),
+        openingBalance: Number(b.openingBalance),
+        startMonth: b.startMonth,
+        rib: readText(b.rib, 60),
+        sharePin: readText(b.sharePin, 4),
+        showNames: b.showNamesPublicly === true,
+      };
+      const before = await sql`
+        select name, city, default_monthly_fee, opening_balance, start_month, rib, share_pin, show_names_publicly
+        from syndic_buildings where id = ${b.id}
+      `;
       await sql`
         update syndic_buildings set
-          name = ${b.name},
+          name = ${next.name},
           complex_name = case when owner_id = ${identity?.userId ?? null} or owner_id is null and ${!identity}
             then coalesce(${b.complexName?.trim() ?? null}, complex_name) else complex_name end,
-          city = ${b.city},
-          default_monthly_fee = ${b.defaultMonthlyFee},
-          opening_balance = ${b.openingBalance},
-          start_month = ${b.startMonth},
-          rib = ${b.rib},
-          share_pin = ${b.sharePin},
-          show_names_publicly = ${b.showNamesPublicly}
+          city = ${next.city},
+          default_monthly_fee = ${next.defaultMonthlyFee},
+          opening_balance = ${next.openingBalance},
+          start_month = ${next.startMonth},
+          rib = ${next.rib},
+          share_pin = ${next.sharePin},
+          show_names_publicly = ${next.showNames}
         where id = ${b.id}
       `;
       await writeAuditLog(sql, {
@@ -837,35 +855,44 @@ export async function POST(request: Request) {
         identity,
         role: callerRole,
         action: "update_building",
-        summary: b.name,
+        summary: describeBuildingChanges(before[0] ?? {}, next),
       });
     } else if (action === "admin_update_building_plan") {
       const buildingId = String(payload.buildingId ?? "").trim();
       const planStatus = String(payload.planStatus ?? "").trim();
-      const trialEndsAt = payload.trialEndsAt
-        ? String(payload.trialEndsAt)
-        : new Date().toISOString();
-      const planExpiresAt = payload.planExpiresAt
-        ? String(payload.planExpiresAt)
-        : null;
+      const trialEndsAt = isoOrNow(payload.trialEndsAt);
+      const planExpiresAt = payload.planExpiresAt ? isoOrNow(payload.planExpiresAt) : null;
+      const months = payload.months == null ? null : readNumber(payload.months);
       if (
         !buildingId ||
-        !["trial", "active", "expired"].includes(planStatus)
+        !["trial", "active", "expired"].includes(planStatus) ||
+        (payload.months != null && months !== 6 && months !== 12) ||
+        (planStatus === "active" && !planExpiresAt && !months)
       ) {
         return badRequest("invalid_plan_update", "Valid buildingId and planStatus required");
       }
-      await sql`
+      // Activating never shortens what the building already has: `months` are added after the
+      // paid time that is left, and a fixed end date only applies when it is later.
+      const plan = await sql`
         update syndic_buildings set
           plan_status = ${planStatus},
           trial_ends_at = ${trialEndsAt},
           plan_expires_at = case
-            when plan_status = 'active' and ${planStatus} = 'active'
-              and plan_expires_at >= '2090-01-01T00:00:00Z'::timestamptz
-            then greatest(plan_expires_at, ${planExpiresAt}::timestamptz)
-            else ${planExpiresAt}::timestamptz
+            when ${planStatus} <> 'active' then ${planExpiresAt}::timestamptz
+            when ${months}::int is null then greatest(
+              case when plan_status = 'active' then plan_expires_at end, ${planExpiresAt}::timestamptz)
+            when plan_status = 'active' and plan_expires_at >= '2090-01-01T00:00:00Z'::timestamptz then plan_expires_at
+            else greatest(now(), case when plan_status = 'active' then plan_expires_at end)
+              + make_interval(months => ${months}::int)
           end
         where id = ${buildingId}
+        returning plan_expires_at
       `;
+      return NextResponse.json({
+        mode: "neon",
+        ok: true,
+        planExpiresAt: plan[0]?.plan_expires_at ? isoOrNow(new Date(String(plan[0].plan_expires_at)).toISOString()) : null,
+      });
     } else if (action === "delete_building") {
       const buildingId = String(payload.buildingId ?? "").trim();
       if (!buildingId) {
@@ -876,15 +903,11 @@ export async function POST(request: Request) {
       }
       await sql`delete from syndic_buildings where id = ${buildingId}`;
     } else if (action === "add_apartments") {
-      const units = Array.isArray(payload.apartments)
-        ? (payload.apartments as Apartment[])
-        : [];
-      if (units.length === 0) {
-        return badRequest("invalid_apartments", "At least one apartment is required");
-      }
-      const targetBuildingId = String(units[0]?.buildingId ?? "").trim();
-      if (!targetBuildingId) {
-        return badRequest("invalid_apartment", "buildingId is required");
+      const requested = Array.isArray(payload.apartments) ? (payload.apartments as Apartment[]) : [];
+      const targetBuildingId = String(requested[0]?.buildingId ?? "").trim();
+      const units = readUnits(requested);
+      if (!targetBuildingId || !units?.length || requested.some((a) => a.buildingId !== targetBuildingId)) {
+        return badRequest("invalid_apartment", "Apartments of one building, each with an id, a label and a valid fee, are required");
       }
       const callerRole = await checkRole(targetBuildingId, ["syndic", "assistant"]);
       if (!callerRole) {
@@ -893,25 +916,20 @@ export async function POST(request: Request) {
       if (!(await checkWritable(targetBuildingId))) {
         return subscriptionExpiredResponse();
       }
-      for (const a of units) {
-        if (!a?.id || !a?.buildingId || a.buildingId !== targetBuildingId || !a?.unitLabel) {
-          return badRequest("invalid_apartment", "Apartment id, consistent buildingId and unitLabel are required");
-        }
-        await sql`
-          insert into syndic_apartments (
-            id, building_id, unit_label, resident_name, phone, monthly_fee, billing_cycle, active, sort_order
-          ) values (
-            ${a.id}, ${a.buildingId}, ${a.unitLabel}, ${a.residentName}, ${a.phone},
-            ${a.monthlyFee}, ${normalizeBillingCycle(a.billingCycle)}, ${a.active}, ${a.sortOrder}
-          ) on conflict (id) do nothing
-        `;
-      }
+      await sql`
+        insert into syndic_apartments (
+          id, building_id, unit_label, resident_name, phone, monthly_fee, billing_cycle, active, sort_order
+        )
+        select id, ${targetBuildingId}, unit_label, resident_name, phone, monthly_fee, billing_cycle, active, sort_order
+        from jsonb_populate_recordset(null::syndic_apartments, ${JSON.stringify(units)}::jsonb)
+        on conflict (id) do nothing
+      `;
       await writeAuditLog(sql, {
         buildingId: targetBuildingId,
         identity,
         role: callerRole,
         action: "add_apartments",
-        summary: `${units.length} lot(s): ${units.slice(0, 3).map((u) => u.unitLabel).join(", ")}`,
+        summary: `${units.length} lot(s): ${units.slice(0, 3).map((u) => u.unit_label).join(", ")}`,
       });
     } else if (action === "update_apartment") {
       const a = payload.apartment as Apartment | undefined;
@@ -939,12 +957,12 @@ export async function POST(request: Request) {
       }
       await sql`
         update syndic_apartments set
-          unit_label = ${a.unitLabel},
-          resident_name = ${a.residentName},
-          phone = ${a.phone},
+          unit_label = ${readText(a.unitLabel, 60)},
+          resident_name = ${readText(a.residentName, 120)},
+          phone = ${readText(a.phone, 40)},
           monthly_fee = ${a.monthlyFee},
           billing_cycle = ${normalizeBillingCycle(a.billingCycle)},
-          active = ${a.active}
+          active = ${a.active !== false}
         where id = ${a.id}
       `;
       await writeAuditLog(sql, {
@@ -976,6 +994,10 @@ export async function POST(request: Request) {
         return badRequest("invalid_apartment", "One or more apartments do not belong to target building");
       }
       const outcome = await insertReceipts(sql, list);
+      if (outcome === "number_taken") {
+        return NextResponse.json({ ok: false, error: "receipt_number_taken",
+          message: "Ce numéro de reçu vient d'être utilisé. Actualisez puis réessayez." }, { status: 409 });
+      }
       if (outcome === "conflict") {
         return NextResponse.json({ ok: false, error: "payment_conflict",
           message: "Un reçu existe déjà. Aucun paiement ajouté." }, { status: 409 });
@@ -1021,10 +1043,12 @@ export async function POST(request: Request) {
         !e.id?.trim() || e.id.startsWith("cx-") ||
         !e.buildingId?.trim() ||
         !e.description?.trim() ||
-        !isPositiveFinite(e.amount) ||
+        !isPositiveFinite(e.amount) || readNumber(e.amount) === null ||
+        !EXPENSE_CATEGORIES.some((c) => c === e.category) ||
+        !isDateKey(e.expenseDate) ||
         !isValidOptionalImageDataUrl(e.receiptPhotoUrl)
       ) {
-        return badRequest("invalid_expense", "Expense id, buildingId, description, positive amount and valid image are required");
+        return badRequest("invalid_expense", "Expense id, buildingId, category, date, description, positive amount and valid image are required");
       }
       const callerRole = await checkRole(e.buildingId, ["syndic", "assistant"]);
       if (!callerRole) {
@@ -1038,7 +1062,7 @@ export async function POST(request: Request) {
           id, building_id, category, amount, expense_date, description, receipt_photo_url, created_at
         ) values (
           ${e.id}, ${e.buildingId}, ${e.category}, ${e.amount}, ${e.expenseDate},
-          ${e.description}, ${e.receiptPhotoUrl}, ${e.createdAt}
+          ${readText(e.description, 500)}, ${e.receiptPhotoUrl || null}, ${isoOrNow(e.createdAt)}
         ) on conflict (id) do nothing
       `;
       await writeAuditLog(sql, {
@@ -1081,7 +1105,8 @@ export async function POST(request: Request) {
         !r ||
         !r.id?.trim() ||
         !r.buildingId?.trim() ||
-        !isPositiveFinite(r.amountMAD) ||
+        !Object.hasOwn(PLANS, String(r.plan)) ||
+        !["virement", "cashplus"].includes(String(r.channel)) ||
         !isValidOptionalImageDataUrl(r.proofPhotoUrl)
       ) {
         return badRequest("invalid_request", "Valid subscription request payload and proof image are required");
@@ -1089,14 +1114,15 @@ export async function POST(request: Request) {
       if (!(await checkRole(r.buildingId, ["syndic", "assistant"]))) {
         return forbidden();
       }
+      // Price, name, reference and status come from the server, never from the request.
       await sql`
         insert into syndic_subscription_requests (
-          id, building_id, building_name, reference_code, plan, amount_mad,
-          channel, proof_photo_url, note, status, created_at
-        ) values (
-          ${r.id}, ${r.buildingId}, ${r.buildingName}, ${r.referenceCode}, ${r.plan},
-          ${r.amountMAD}, ${r.channel}, ${r.proofPhotoUrl}, ${r.note}, ${r.status}, ${r.createdAt}
-        ) on conflict (id) do nothing
+          id, building_id, building_name, reference_code, plan, amount_mad, channel, proof_photo_url, note
+        )
+        select ${r.id}, id, name, ${getBuildingReferenceCode(r.buildingId)}, ${r.plan},
+          ${PLANS[r.plan].priceMAD}, ${r.channel}, ${r.proofPhotoUrl || null}, ${readText(r.note, 500)}
+        from syndic_buildings where id = ${r.buildingId}
+        on conflict (id) do nothing
       `;
     } else if (action === "update_subscription_request") {
       const requestId = String(payload.requestId ?? "").trim();
@@ -1104,10 +1130,40 @@ export async function POST(request: Request) {
       if (!requestId || !["pending", "approved", "rejected"].includes(status)) {
         return badRequest("invalid_request_update", "Valid requestId and status are required");
       }
-      await sql`
-        update syndic_subscription_requests set status = ${status} where id = ${requestId}
+      // Approving also starts the plan, in the same statement: an approved payment can never leave
+      // the building locked. Paid time that is left is kept, and approving twice adds nothing.
+      const plan = await sql`
+        with changed as (
+          update syndic_subscription_requests set status = ${status}
+          where id = ${requestId} and status <> ${status}
+          returning building_id, plan
+        )
+        update syndic_buildings b
+        set plan_status = 'active',
+            plan_expires_at = case
+              when b.plan_status = 'active' and b.plan_expires_at >= '2090-01-01T00:00:00Z'::timestamptz then b.plan_expires_at
+              else greatest(
+                b.trial_ends_at,
+                greatest(now(), case when b.plan_status = 'active' then b.plan_expires_at end)
+                  + make_interval(months => case c.plan when 'annual' then ${PLANS.annual.months}::int else ${PLANS.semi_annual.months}::int end))
+            end
+        from changed c
+        where b.id = c.building_id and ${status} = 'approved'
+        returning b.id, b.plan_expires_at
       `;
+      return NextResponse.json({
+        mode: "neon",
+        ok: true,
+        ...(plan[0] && {
+          buildingId: String(plan[0].id),
+          planExpiresAt: new Date(String(plan[0].plan_expires_at)).toISOString(),
+        }),
+      });
     } else if (action === "reset_demo") {
+      // This empties every table. It is a local development tool and nothing else.
+      if (clerkActive || process.env.NODE_ENV === "production") {
+        return forbidden("The demo reset is only available in local development");
+      }
       await sql`truncate table syndic_audit_logs, syndic_tickets, syndic_announcements, syndic_memberships, syndic_subscription_requests, syndic_expenses, syndic_payments, syndic_apartments, syndic_buildings cascade`;
       await seedNeonDatabase(sql);
       if (identity) {
@@ -1395,16 +1451,18 @@ export async function POST(request: Request) {
         return badRequest("already_syndic", "Target member is already the principal syndic");
       }
 
-      // Demote existing syndic membership(s) to assistant so the former syndic keeps admin assistance access
-      await sql`
-        update syndic_memberships
-        set role = 'assistant'
-        where building_id = ${buildingId} and role = 'syndic'
-      `;
-
+      // All or nothing: a building must never end up with no syndic, or two. The former syndic
+      // keeps assistant access.
+      const steps = [
+        sql`
+          update syndic_memberships
+          set role = 'assistant'
+          where building_id = ${buildingId} and role = 'syndic'
+        `,
+      ];
       if (identity) {
         const callerEmail = identity.primaryEmail || `${identity.userId}@clerk.local`;
-        await sql`
+        steps.push(sql`
           insert into syndic_memberships (
             id, building_id, email, clerk_user_id, role, display_name,
             invite_token, status, invited_by, accepted_at
@@ -1417,19 +1475,21 @@ export async function POST(request: Request) {
             role = 'assistant',
             clerk_user_id = excluded.clerk_user_id,
             status = 'active'
-        `;
+        `);
       }
-
-      await sql`
-        update syndic_memberships
-        set role = 'syndic', status = 'active'
-        where id = ${targetMembershipId}
-      `;
-      await sql`
-        update syndic_buildings
-        set owner_id = ${targetUserId}
-        where id = ${buildingId}
-      `;
+      steps.push(
+        sql`
+          update syndic_memberships
+          set role = 'syndic', status = 'active'
+          where id = ${targetMembershipId}
+        `,
+        sql`
+          update syndic_buildings
+          set owner_id = ${targetUserId}
+          where id = ${buildingId}
+        `
+      );
+      await sql.transaction(steps);
 
       await writeAuditLog(sql, {
         buildingId,
@@ -1468,7 +1528,7 @@ export async function POST(request: Request) {
 
       const id = String(payload.id ?? "").trim() || `ann-${crypto.randomUUID().slice(0, 8)}`;
       const authorName = identity?.fullName || "Syndic";
-      const createdAt = payload.createdAt ? String(payload.createdAt) : new Date().toISOString();
+      const createdAt = isoOrNow(payload.createdAt);
 
       const inserted = await sql`
         insert into syndic_announcements (
@@ -1481,8 +1541,12 @@ export async function POST(request: Request) {
           body = excluded.body,
           category = excluded.category,
           pinned = excluded.pinned
+        where syndic_announcements.building_id = excluded.building_id
         returning *
       `;
+      if (!inserted[0]) {
+        return NextResponse.json({ mode: "error", ok: false, error: "id_conflict" }, { status: 409 });
+      }
 
       await writeAuditLog(sql, {
         buildingId,
@@ -1550,7 +1614,8 @@ export async function POST(request: Request) {
       const description = String(payload.description ?? "").trim().slice(0, 1500);
       const rawCat = String(payload.category ?? "autre").trim().toLowerCase() as TicketCategory;
       const category: TicketCategory = TICKET_CATEGORIES.has(rawCat) ? rawCat : "autre";
-      const unitLabel = String(payload.unitLabel ?? "").trim().slice(0, 40);
+      let unitLabel = String(payload.unitLabel ?? "").trim().slice(0, 40);
+      let apartmentId = payload.apartmentId ? String(payload.apartmentId).trim() : null;
       const rawPhoto = typeof payload.photoUrl === "string" && payload.photoUrl.trim()
         ? payload.photoUrl.trim()
         : null;
@@ -1558,29 +1623,41 @@ export async function POST(request: Request) {
       if (!buildingId || !title) {
         return badRequest("invalid_ticket", "buildingId and title are required");
       }
-      if (rawPhoto && (!rawPhoto.startsWith("data:image/") || rawPhoto.length > 1_500_000)) {
-        return badRequest("invalid_photo", "Photo must be a compressed image under 1.5MB");
+      if (!isValidOptionalImageDataUrl(rawPhoto)) {
+        return badRequest("invalid_photo", "Photo must be a JPEG, PNG or WebP image under 1.5MB");
       }
 
-      const callerRole = await checkRole(buildingId, ["syndic", "assistant", "tenant"]);
-      if (!callerRole) {
+      const member = clerkActive && identity
+        ? await getUserBuildingMembership(sql, buildingId, identity)
+        : { role: "syndic" as const, apartmentId: null };
+      if (!member) {
         return forbidden();
       }
+      const callerRole = member.role;
       if (!(await checkWritable(buildingId))) {
         return subscriptionExpiredResponse();
+      }
+      // A resident always reports from their own apartment.
+      if (callerRole === "tenant") apartmentId = member.apartmentId;
+      if (apartmentId) {
+        const unit = await sql`
+          select unit_label from syndic_apartments where id = ${apartmentId} and building_id = ${buildingId}
+        `;
+        if (!unit[0]) return badRequest("invalid_apartment", "Apartment does not belong to target building");
+        unitLabel = String(unit[0].unit_label);
       }
 
       const id = String(payload.id ?? "").trim() || `tkt-${crypto.randomUUID().slice(0, 8)}`;
       const reporterName = identity?.fullName || "Syndic";
       const reporterEmail = identity?.primaryEmail || "";
-      const nowIso = payload.createdAt ? String(payload.createdAt) : new Date().toISOString();
+      const nowIso = isoOrNow(payload.createdAt);
 
       const inserted = await sql`
         insert into syndic_tickets (
           id, building_id, apartment_id, unit_label, reporter_name, reporter_email,
           title, description, category, status, photo_url, admin_note, created_at, updated_at
         ) values (
-          ${id}, ${buildingId}, ${payload.apartmentId ? String(payload.apartmentId) : null},
+          ${id}, ${buildingId}, ${apartmentId},
           ${unitLabel}, ${reporterName}, ${reporterEmail}, ${title}, ${description},
           ${category}, 'open', ${rawPhoto}, '', ${nowIso}, ${nowIso}
         )
@@ -1600,7 +1677,7 @@ export async function POST(request: Request) {
         mode: "neon",
         ok: true,
         ticket: inserted[0]
-          ? mapTicket(inserted[0] as Record<string, unknown>, true)
+          ? mapTicket(inserted[0] as Record<string, unknown>, origin)
           : null,
       });
     } else if (action === "update_ticket_status") {
@@ -1644,7 +1721,7 @@ export async function POST(request: Request) {
         mode: "neon",
         ok: true,
         ticket: updated[0]
-          ? mapTicket(updated[0] as Record<string, unknown>, true)
+          ? mapTicket(updated[0] as Record<string, unknown>, origin)
           : null,
       });
     } else if (action === "delete_ticket") {

@@ -45,3 +45,6 @@ export const FOUNDER_CASHPLUS_NAME = "MOHAMMED BOULAHOUAJEB — +212 690-746018"
 export const FOUNDER_WHATSAPP = "212690746018";
 
 export const STORAGE_KEY = "syndicsahl_data_v1";
+
+/** Address of the sample resident portal. The "_" keeps it apart from real buildings, whose links only use a-z, 0-9 and "-". */
+export const SAMPLE_PORTAL_SLUG = "exemple_residence";
