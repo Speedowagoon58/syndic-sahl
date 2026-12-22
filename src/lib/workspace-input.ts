@@ -1,5 +1,5 @@
 import { normalizeBillingCycle } from "./calculations";
-import type { BillingCycle } from "./types";
+import type { BillingCycle, PastFee } from "./types";
 
 const MAX_AMOUNT = 1e9;
 const MAX_UNITS = 500;
@@ -16,6 +16,15 @@ export function readText(value: unknown, max: number): string {
 
 export function isMonthKey(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+}
+
+/** Reads the past fees stored with a lot, oldest first. */
+export function readFeeHistory(value: unknown): PastFee[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((past) => ({ until: past?.until, fee: readNumber(past?.fee) }))
+    .filter((past): past is PastFee => isMonthKey(past.until) && past.fee !== null && past.fee >= 0)
+    .sort((a, b) => a.until.localeCompare(b.until));
 }
 
 /** True for a calendar date that exists, written YYYY-MM-DD. */

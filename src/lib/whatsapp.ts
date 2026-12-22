@@ -2,6 +2,7 @@ import { APP_NAME, LIFETIME_TRIAL_DAYS, PLANS, TRIAL_DAYS } from "./config";
 import {
   formatMAD,
   formatMonthLabel,
+  formatOwedMonth,
   getBillingCycleMonths,
 } from "./calculations";
 import type { BillingCycle, MemberRole, PlanDuration, WhatsAppLang } from "./types";
@@ -38,8 +39,10 @@ export function buildReceiptMessage(params: {
   amount: number;
   receiptNumber: string;
   receiptUrl: string;
+  /** What the month still owed once this receipt was issued. */
+  remaining?: number;
 }): string {
-  const { lang, buildingName, unitLabel, residentName, monthKey, amount, receiptNumber, receiptUrl } =
+  const { lang, buildingName, unitLabel, residentName, monthKey, amount, receiptNumber, receiptUrl, remaining } =
     params;
 
   if (lang === "darija") {
@@ -47,6 +50,7 @@ export function buildReceiptMessage(params: {
     return [
       `Salam ${residentName || unitLabel},`,
       `Tesselna l-cotisation dyal *${monthLabel}* l-*${buildingName}* (${unitLabel}) : *${formatMAD(amount, "fr")}*.`,
+      ...(remaining ? [`Ba9i l had ch-chher : *${formatMAD(remaining, "fr")}*`] : []),
       `N° du reçu : *${receiptNumber}*`,
       `Chouf/telechargi l-reçu dyalek hna : ${receiptUrl}`,
       `Chokran bzaf !`,
@@ -58,6 +62,7 @@ export function buildReceiptMessage(params: {
     return [
       `السلام عليكم ${residentName || unitLabel}،`,
       `نؤكد لكم توصلنا بمساهمة السانديك لشهر *${monthLabel}* لإقامة *${buildingName}* (${unitLabel}) بمبلغ *${formatMAD(amount, "ar")}*.`,
+      ...(remaining ? [`الباقي للأداء عن هذا الشهر: *${formatMAD(remaining, "ar")}*`] : []),
       `رقم الوصل: *${receiptNumber}*`,
       `رابط الوصل الرقمي: ${receiptUrl}`,
       `شكراً على تعاونكم.`,
@@ -68,6 +73,7 @@ export function buildReceiptMessage(params: {
   return [
     `Bonjour ${residentName || unitLabel},`,
     `Nous confirmons la réception de votre cotisation syndic pour *${monthLabel}* (${buildingName} — ${unitLabel}) d'un montant de *${formatMAD(amount, "fr")}*.`,
+    ...(remaining ? [`Reste à payer pour ce mois : *${formatMAD(remaining, "fr")}*`] : []),
     `Reçu N° : *${receiptNumber}*`,
     `Consulter / télécharger votre quittance : ${receiptUrl}`,
     `Merci pour votre ponctualité.`,
@@ -80,6 +86,8 @@ export function buildReminderMessage(params: {
   unitLabel: string;
   residentName: string;
   unpaidMonths: string[];
+  /** What is left on the months already paid in part. */
+  partialMonths?: Record<string, number>;
   totalOwed: number;
   rib: string;
   portalUrl: string;
@@ -92,6 +100,7 @@ export function buildReminderMessage(params: {
     unitLabel,
     residentName,
     unpaidMonths,
+    partialMonths,
     totalOwed,
     rib,
     portalUrl,
@@ -106,7 +115,7 @@ export function buildReminderMessage(params: {
       : 0;
 
   if (lang === "darija") {
-    const monthsList = unpaidMonths.map((m) => formatMonthLabel(m, "fr")).join(", ");
+    const monthsList = unpaidMonths.map((m) => formatOwedMonth(m, partialMonths, "fr")).join(", ");
     const lines = [
       `Salam ${residentName || unitLabel}, netmennaw tkounou bikhir.`,
       `Tadkir b khoussous l-cotisation dyal *${buildingName}* (${unitLabel}).`,
@@ -127,7 +136,7 @@ export function buildReminderMessage(params: {
   }
 
   if (lang === "ar") {
-    const monthsList = unpaidMonths.map((m) => formatMonthLabel(m, "ar")).join("، ");
+    const monthsList = unpaidMonths.map((m) => formatOwedMonth(m, partialMonths, "ar")).join("، ");
     const lines = [
       `السلام عليكم ${residentName || unitLabel}،`,
       `تذكير ودي بمساهمات السانديك الخاصة بإقامة *${buildingName}* (${unitLabel}).`,
@@ -147,7 +156,7 @@ export function buildReminderMessage(params: {
     return lines.join("\n");
   }
 
-  const monthsList = unpaidMonths.map((m) => formatMonthLabel(m, "fr")).join(", ");
+  const monthsList = unpaidMonths.map((m) => formatOwedMonth(m, partialMonths, "fr")).join(", ");
   const lines = [
     `Bonjour ${residentName || unitLabel},`,
     `Petit rappel amical concernant les cotisations syndic de *${buildingName}* (${unitLabel}).`,

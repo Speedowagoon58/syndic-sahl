@@ -39,6 +39,7 @@ create table if not exists public.apartments (
   resident_name text not null default '',
   phone text not null default '',
   monthly_fee numeric(12, 2) not null check (monthly_fee >= 0),
+  fee_history jsonb not null default '[]'::jsonb,
   active boolean not null default true,
   sort_order integer not null default 1,
   created_at timestamptz not null default now()
@@ -56,12 +57,11 @@ create table if not exists public.payments (
   method text not null check (method in ('cash', 'virement', 'cheque')),
   receipt_number text not null,
   note text not null default '',
-  paid_at timestamptz not null default now(),
-  constraint payments_apartment_month_unique unique (apartment_id, month_key)
+  paid_at timestamptz not null default now()
 );
 
 create index if not exists payments_building_month_idx on public.payments(building_id, month_key);
-create index if not exists payments_apartment_id_idx on public.payments(apartment_id);
+create index if not exists payments_apartment_month_idx on public.payments(apartment_id, month_key);
 create unique index if not exists payments_building_receipt_number_idx on public.payments(building_id, receipt_number);
 
 -- 4. Building Expenses & Receipt Photos

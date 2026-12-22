@@ -3,6 +3,7 @@ import {
   formatDateShort,
   getLocalDateKey,
   formatMonthLabel,
+  formatOwedMonth,
   normalizeBillingCycle,
 } from "./calculations";
 import { translations } from "./i18n";
@@ -167,7 +168,7 @@ export function buildArrearsCsv(
         apt.residentName,
         apt.phone,
         t.payments.cycleShort[cycle],
-        arr.unpaidMonths.map((mk) => formatMonthLabel(mk, locale)).join(", "),
+        arr.unpaidMonths.map((mk) => formatOwedMonth(mk, arr.partialMonths, locale)).join(", "),
         arr.unpaidMonths.length,
         arr.totalOwed,
       ];

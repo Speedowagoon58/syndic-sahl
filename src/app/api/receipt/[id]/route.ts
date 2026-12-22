@@ -6,7 +6,9 @@ import {
   getUserBuildingMembership,
   isClerkServerConfigured,
 } from "@/lib/auth-server";
+import { getReceiptProgress } from "@/lib/calculations";
 import { ensureNeonSchema, getSql } from "@/lib/neon";
+import { mapApartment, mapPayment } from "@/lib/workspace-rows";
 
 export async function GET(
   _request: Request,
@@ -62,9 +64,10 @@ export async function GET(
       showResident = membership.role !== "tenant" || Boolean(membership.apartmentId);
     }
 
-    const [bRows, aRows] = await Promise.all([
+    const [bRows, aRows, monthRows] = await Promise.all([
       sql`select id, name, city, share_slug from syndic_buildings where id = ${String(p.building_id)} limit 1`,
-      sql`select id, unit_label, resident_name from syndic_apartments where id = ${String(p.apartment_id)} limit 1`,
+      sql`select * from syndic_apartments where id = ${String(p.apartment_id)} limit 1`,
+      sql`select * from syndic_payments where apartment_id = ${String(p.apartment_id)} and month_key = ${String(p.month_key)}`,
     ]);
 
     const b = bRows[0];
@@ -76,6 +79,7 @@ export async function GET(
     return NextResponse.json({
       mode: "cloud",
       viewerRole,
+      month: getReceiptProgress(mapApartment(a), monthRows.map(mapPayment), mapPayment(p)),
       payment: {
         id: String(p.id),
         buildingId: String(p.building_id),

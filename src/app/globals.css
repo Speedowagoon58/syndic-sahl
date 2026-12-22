@@ -301,8 +301,10 @@ body {
   }
 }
 
+/* "backwards", not "both": an animation that keeps its last frame makes fixed boxes inside it (payment,
+   expense, photo) follow the page instead of the screen. */
 .ss-animate-fade-up {
-  animation: ss-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: ss-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .ss-delay-1 {
@@ -326,7 +328,7 @@ body {
 }
 
 .ss-animate-tab {
-  animation: ss-tab-enter 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: ss-tab-enter 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .ss-animate-backdrop {

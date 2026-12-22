@@ -55,13 +55,22 @@ export interface Building {
   createdAt: string;
 }
 
+/** A fee the lot used to pay, valid up to and including the month `until` (YYYY-MM). */
+export interface PastFee {
+  until: string;
+  fee: number;
+}
+
 export interface Apartment {
   id: string;
   buildingId: string;
   unitLabel: string;
   residentName: string;
   phone: string;
+  /** The latest fee. For a given month use `feeForMonth`. */
   monthlyFee: number;
+  /** Earlier fees, oldest first. */
+  feeHistory?: PastFee[];
   billingCycle?: BillingCycle;
   active: boolean;
   sortOrder: number;

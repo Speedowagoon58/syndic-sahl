@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,8 +13,8 @@ import {
   MessageCircle,
   RotateCcw,
   Search,
-  X,
 } from "lucide-react";
+import { PaymentModal } from "@/components/PaymentModal";
 import { useApp } from "@/context/AppContext";
 import {
   computeApartmentArrears,
@@ -22,6 +22,9 @@ import {
   formatMAD,
   formatMonthLabel,
   getBillingCycleMonths,
+  getMonthBalance,
+  getReceiptProgress,
+  isMonthSettled,
   normalizeBillingCycle,
   shiftMonthKey,
 } from "@/lib/calculations";
@@ -31,7 +34,7 @@ import {
   buildReminderMessage,
   buildWhatsAppUrl,
 } from "@/lib/whatsapp";
-import type { Apartment, Payment, PaymentMethod, WhatsAppLang } from "@/lib/types";
+import type { Apartment, Payment, WhatsAppLang } from "@/lib/types";
 
 export function PaymentsTab() {
   const router = useRouter();
@@ -46,8 +49,6 @@ export function PaymentsTab() {
     buildingExpenses,
     selectedMonthKey,
     setSelectedMonthKey,
-    recordPayment,
-    recordPaymentsBatch,
     cancelPayment,
   } = useApp();
 
@@ -55,26 +56,8 @@ export function PaymentsTab() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "paid" | "unpaid">("all");
 
-  // Modal state for single or multi-month payment
-  const [modalInfo, setModalInfo] = useState<{
-    apt: Apartment;
-    targetMonthKey: string;
-    unpaidMonths: string[];
-  } | null>(null);
-  const [payAmount, setPayAmount] = useState<number>(250);
-  const [payMethod, setPayMethod] = useState<PaymentMethod>("cash");
-  const [payNote, setPayNote] = useState("");
-  const [selectedMonthsCount, setSelectedMonthsCount] = useState<number>(1);
-  const [clearAllArrears, setClearAllArrears] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (!modalInfo) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setModalInfo(null);
-    };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [modalInfo]);
+  const [paying, setPaying] = useState<{ apt: Apartment; monthKey: string } | null>(null);
+  const closeModal = useCallback(() => setPaying(null), []);
 
   const selectedYear = selectedMonthKey.slice(0, 4);
   const yearMonthKeys = useMemo(
@@ -109,57 +92,44 @@ export function PaymentsTab() {
     [buildingApartments]
   );
 
-  const paymentLookup = useMemo(() => {
-    const map = new Map<string, Payment>();
+  const paymentsByApartment = useMemo(() => {
+    const map = new Map<string, Payment[]>();
     for (const p of buildingPayments) {
-      map.set(`${p.apartmentId}:${p.monthKey}`, p);
+      const own = map.get(p.apartmentId);
+      if (own) own.push(p);
+      else map.set(p.apartmentId, [p]);
     }
     return map;
   }, [buildingPayments]);
 
+  const allRows = useMemo(
+    () =>
+      activeApartments.map((apt) => {
+        const payments = paymentsByApartment.get(apt.id) ?? [];
+        const balance = getMonthBalance(apt, payments, selectedMonthKey);
+        const arrears = computeApartmentArrears(apt, payments, selectedMonthKey, activeBuilding.startMonth);
+        const isPaid = isMonthSettled(balance);
+        return { apt, payments, balance, arrears, isPaid, isLate: !isPaid && arrears.unpaidMonths.length > 0 };
+      }),
+    [activeApartments, paymentsByApartment, selectedMonthKey, activeBuilding.startMonth]
+  );
+  const unpaidCount = allRows.filter((row) => row.isLate).length;
+
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return activeApartments
-      .map((apt) => {
-        const payment =
-          paymentLookup.get(`${apt.id}:${selectedMonthKey}`) ?? null;
-        const arrears = computeApartmentArrears(
-          apt,
-          buildingPayments,
-          selectedMonthKey,
-          activeBuilding.startMonth
-        );
-        return { apt, payment, arrears };
-      })
-      .filter(({ apt, payment, arrears }) => {
-        if (viewMode === "monthly") {
-          if (filter === "paid" && !payment) return false;
-          if (filter === "unpaid" && (payment || !arrears.unpaidMonths.length)) return false;
-        }
-        if (!q) return true;
-        return (
-          apt.unitLabel.toLowerCase().includes(q) ||
-          apt.residentName.toLowerCase().includes(q) ||
-          apt.phone.toLowerCase().includes(q)
-        );
-      });
-  }, [
-    activeApartments,
-    paymentLookup,
-    buildingPayments,
-    selectedMonthKey,
-    activeBuilding.startMonth,
-    filter,
-    search,
-    viewMode,
-  ]);
-
-  const unpaidCount = activeApartments.filter(
-    (apt) =>
-      apt.monthlyFee > 0 &&
-      selectedMonthKey >= activeBuilding.startMonth &&
-      !paymentLookup.has(`${apt.id}:${selectedMonthKey}`)
-  ).length;
+    return allRows.filter(({ apt, isPaid, isLate }) => {
+      if (viewMode === "monthly") {
+        if (filter === "paid" && !isPaid) return false;
+        if (filter === "unpaid" && !isLate) return false;
+      }
+      return (
+        !q ||
+        apt.unitLabel.toLowerCase().includes(q) ||
+        apt.residentName.toLowerCase().includes(q) ||
+        apt.phone.toLowerCase().includes(q)
+      );
+    });
+  }, [allRows, filter, search, viewMode]);
 
   const collectionPct =
     summary.monthExpected > 0
@@ -169,84 +139,32 @@ export function PaymentsTab() {
         )
       : 0;
 
-  const openMarkPaidModal = (
-    apt: Apartment,
-    targetMonthKey: string,
-    unpaidMonths: string[]
-  ) => {
-    setModalInfo({ apt, targetMonthKey, unpaidMonths });
-    setPayAmount(apt.monthlyFee);
-    setPayMethod("cash");
-    setPayNote("");
-    setSelectedMonthsCount(getBillingCycleMonths(apt.billingCycle));
-    setClearAllArrears(false);
-  };
-
-  const monthsToSettle = useMemo(() => {
-    if (!modalInfo) return [];
-    if (clearAllArrears && modalInfo.unpaidMonths.length > 0) {
-      return modalInfo.unpaidMonths;
-    }
-    return Array.from({ length: selectedMonthsCount }, (_, i) =>
-      shiftMonthKey(modalInfo.targetMonthKey, i)
-    );
-  }, [modalInfo, clearAllArrears, selectedMonthsCount]);
-
-  const [submitting, setSubmitting] = useState(false);
-  const handleConfirmPayment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!modalInfo || submitting) return;
-    setSubmitting(true);
-    if (monthsToSettle.length === 1) {
-      const saved = await recordPayment({
-        apartmentId: modalInfo.apt.id,
-        monthKey: monthsToSettle[0],
-        amount: payAmount,
-        method: payMethod,
-        note: payNote,
-      });
-      setSubmitting(false);
-      if (!saved) return;
-    } else {
-      const trimmedNote = payNote.trim();
-      const firstLabel = formatMonthLabel(monthsToSettle[0], locale);
-      const lastLabel = formatMonthLabel(
-        monthsToSettle[monthsToSettle.length - 1],
-        locale
-      );
-      const batchTotal = formatMAD(payAmount * monthsToSettle.length, locale);
-      const periodLabel =
-        monthsToSettle.length === 3
-          ? t.payments.cycleShort.quarterly
-          : monthsToSettle.length === 12
-          ? t.payments.cycleShort.annual
-          : monthsToSettle.length === 6
-          ? locale === "ar"
-            ? "نصف سنوي"
-            : "Semestriel"
-          : `${monthsToSettle.length} ${t.payments.monthsLabel}`;
-      const effectiveNote =
-        trimmedNote ||
-        `${periodLabel} (${monthsToSettle.length} ${t.payments.monthsLabel} : ${firstLabel} → ${lastLabel} — ${batchTotal})`;
-
-      const saved = await recordPaymentsBatch({
-        apartmentId: modalInfo.apt.id,
-        monthKeys: monthsToSettle,
-        amountPerMonth: payAmount,
-        method: payMethod,
-        note: effectiveNote,
-      });
-      setSubmitting(false);
-      if (!saved.length) return;
-    }
-    setModalInfo(null);
-  };
-
   const origin =
     typeof window !== "undefined"
       ? window.location.origin
       : "http://localhost:3000";
   const portalUrl = `${origin}/r/${activeBuilding.shareSlug}`;
+
+  const receiptWaUrl = (apt: Apartment, payment: Payment) =>
+    buildWhatsAppUrl(
+      apt.phone,
+      buildReceiptMessage({
+        lang: whatsappLang,
+        buildingName: activeBuilding.name,
+        unitLabel: apt.unitLabel,
+        residentName: apt.residentName,
+        monthKey: payment.monthKey,
+        amount: payment.amount,
+        remaining: getReceiptProgress(apt, buildingPayments, payment).remaining,
+        receiptNumber: payment.receiptNumber,
+        receiptUrl: `${origin}/receipt/${payment.id}`,
+      })
+    );
+
+  const undoPayment = (payment: Payment) => {
+    const details = `${payment.receiptNumber} • ${formatMAD(payment.amount, locale)}`;
+    if (window.confirm(`${t.payments.confirmUndo}\n${details}`)) cancelPayment(payment.id);
+  };
 
   return (
     <div className="space-y-6">
@@ -542,7 +460,7 @@ export function PaymentsTab() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 text-xs dark:divide-zinc-800/80">
-                {rows.map(({ apt, arrears }) => (
+                {rows.map(({ apt, payments, arrears }) => (
                   <tr
                     key={apt.id}
                     className="hover:bg-zinc-50/80 dark:hover:bg-zinc-900/50"
@@ -557,7 +475,12 @@ export function PaymentsTab() {
                     </td>
 
                     {yearMonthKeys.map((mk) => {
-                      const cellPayment = paymentLookup.get(`${apt.id}:${mk}`);
+                      const cell = getMonthBalance(apt, payments, mk);
+                      const cellPayment = isMonthSettled(cell) ? cell.payments.at(-1) : undefined;
+                      const isPartial = !cellPayment && cell.payments.length > 0;
+                      const cellTitle = isPartial
+                        ? `${formatMonthLabel(mk, locale)} — ${t.payments.leftToPay.replace("{amount}", formatMAD(cell.remaining, locale))}`
+                        : formatMonthLabel(mk, locale);
                       const isBeforeStart = mk < activeBuilding.startMonth;
                       return (
                         <td key={mk} className="px-1 py-2 text-center">
@@ -575,17 +498,18 @@ export function PaymentsTab() {
                           ) : (
                             <button
                               type="button"
-                              onClick={() =>
-                                openMarkPaidModal(apt, mk, arrears.unpaidMonths)
-                              }
-                              title={formatMonthLabel(mk, locale)}
+                              onClick={() => setPaying({ apt, monthKey: mk })}
+                              title={cellTitle}
+                              aria-label={`${apt.unitLabel} — ${cellTitle}`}
                               className={`mx-auto flex h-7 w-7 items-center justify-center rounded-md border text-[11px] transition-colors ${
-                                isBeforeStart
+                                isPartial
+                                  ? "border-amber-300 bg-amber-100/70 text-amber-700 hover:border-amber-600 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-400"
+                                  : isBeforeStart
                                   ? "border-transparent text-zinc-300 hover:border-zinc-300 dark:text-zinc-700"
                                   : "border-zinc-200/80 bg-zinc-50 text-zinc-400 hover:border-zinc-900 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-500 dark:hover:border-zinc-400 dark:hover:text-zinc-100"
                               }`}
                             >
-                              —
+                              {isPartial ? "½" : "—"}
                             </button>
                           )}
                         </td>
@@ -625,43 +549,30 @@ export function PaymentsTab() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 text-sm dark:divide-zinc-800/80">
-                {rows.map(({ apt, payment, arrears }) => {
-                  const isPaid = Boolean(payment);
-                  const receiptUrl = payment
-                    ? `${origin}/receipt/${payment.id}`
-                    : "";
-
-                  const waMessage = payment
-                    ? buildReceiptMessage({
-                        lang: whatsappLang,
-                        buildingName: activeBuilding.name,
-                        unitLabel: apt.unitLabel,
-                        residentName: apt.residentName,
-                        monthKey: selectedMonthKey,
-                        amount: payment.amount,
-                        receiptNumber: payment.receiptNumber,
-                        receiptUrl,
-                      })
-                    : buildReminderMessage({
-                        lang: whatsappLang,
-                        buildingName: activeBuilding.name,
-                        unitLabel: apt.unitLabel,
-                        residentName: apt.residentName,
-                        unpaidMonths:
-                          arrears.unpaidMonths.length > 0
-                            ? arrears.unpaidMonths
-                            : [selectedMonthKey],
-                        totalOwed:
-                          arrears.totalOwed > 0
-                            ? arrears.totalOwed
-                            : apt.monthlyFee,
-                        rib: activeBuilding.rib,
-                        portalUrl,
-                        billingCycle: apt.billingCycle,
-                        monthlyFee: apt.monthlyFee,
-                      });
-
-                  const waUrl = buildWhatsAppUrl(apt.phone, waMessage);
+                {rows.map(({ apt, balance, arrears, isPaid }) => {
+                  const receipts = balance.payments;
+                  const isPartial = receipts.length > 0 && !isPaid;
+                  // The usual month has one receipt: it gets buttons. Several are listed one by one.
+                  const listReceipts = isPartial || receipts.length > 1;
+                  const payment = isPaid ? receipts[receipts.length - 1] : null;
+                  const waUrl = payment
+                    ? receiptWaUrl(apt, payment)
+                    : buildWhatsAppUrl(
+                        apt.phone,
+                        buildReminderMessage({
+                          lang: whatsappLang,
+                          buildingName: activeBuilding.name,
+                          unitLabel: apt.unitLabel,
+                          residentName: apt.residentName,
+                          unpaidMonths: arrears.unpaidMonths,
+                          partialMonths: arrears.partialMonths,
+                          totalOwed: arrears.totalOwed,
+                          rib: activeBuilding.rib,
+                          portalUrl,
+                          billingCycle: apt.billingCycle,
+                          monthlyFee: apt.monthlyFee,
+                        })
+                      );
                   const cycle = normalizeBillingCycle(apt.billingCycle);
                   const cycleMonths = getBillingCycleMonths(cycle);
 
@@ -689,7 +600,7 @@ export function PaymentsTab() {
                       </td>
 
                       <td className="px-3 py-3 text-end tabular-nums whitespace-nowrap font-medium text-zinc-700 dark:text-zinc-300">
-                        <div>{formatMAD(apt.monthlyFee, locale)}</div>
+                        <div>{formatMAD(balance.due, locale)}</div>
                         {cycle !== "monthly" && (
                           <div className="mt-0.5 inline-flex items-center gap-1 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                             <span>{t.payments.cycleShort[cycle]}</span>
@@ -705,11 +616,19 @@ export function PaymentsTab() {
                             <div className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                               <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
                               <span>{t.payments.statusPaid}</span>
-                              {payment && (
+                              {payment && !listReceipts && (
                                 <span className="font-mono text-[11px] text-zinc-400 dark:text-zinc-500">
                                   • {payment.receiptNumber}
                                 </span>
                               )}
+                            </div>
+                          ) : isPartial ? (
+                            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+                              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                              <span>
+                                {t.payments.statusPartial} •{" "}
+                                {t.payments.leftToPay.replace("{amount}", formatMAD(balance.remaining, locale))}
+                              </span>
                             </div>
                           ) : arrears.unpaidMonths.length === 0 ? (
                             <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
@@ -731,6 +650,39 @@ export function PaymentsTab() {
                               ({formatMAD(arrears.totalOwed, locale)})
                             </span>
                           )}
+
+                          {listReceipts &&
+                            receipts.map((r) => (
+                              <div key={r.id} className="flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+                                <Link
+                                  href={`/receipt/${r.id}`}
+                                  title={t.payments.viewReceipt}
+                                  className="underline-offset-2 hover:text-zinc-950 hover:underline dark:hover:text-zinc-100"
+                                >
+                                  <span className="font-mono">{r.receiptNumber}</span>
+                                  <span className="tabular-nums"> • {formatMAD(r.amount, locale)}</span>
+                                </Link>
+                                <a
+                                  href={receiptWaUrl(apt, r)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={t.payments.sendReceiptWa}
+                                  aria-label={`${t.payments.sendReceiptWa} ${r.receiptNumber}`}
+                                  className="rounded-md p-1 text-emerald-600 hover:bg-zinc-100 dark:text-emerald-400 dark:hover:bg-zinc-800"
+                                >
+                                  <MessageCircle className="h-3 w-3" />
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => undoPayment(r)}
+                                  title={t.payments.cancelPayment}
+                                  aria-label={`${t.payments.cancelPayment} ${r.receiptNumber}`}
+                                  className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-red-600 dark:hover:bg-zinc-800 dark:hover:text-red-400"
+                                >
+                                  <RotateCcw className="h-3 w-3" />
+                                </button>
+                              </div>
+                            ))}
                         </div>
                       </td>
 
@@ -759,34 +711,24 @@ export function PaymentsTab() {
                                   {t.payments.sendReceiptWa}
                                 </span>
                               </a>
-                              <button
+                              {!listReceipts && <button
                                 type="button"
-                                onClick={() => {
-                                  if (window.confirm(t.payments.confirmUndo)) {
-                                    cancelPayment(payment.id);
-                                  }
-                                }}
+                                onClick={() => undoPayment(payment)}
                                 title={t.payments.cancelPayment}
                                 aria-label={t.payments.cancelPayment}
                                 className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-red-600 dark:hover:bg-zinc-800 dark:hover:text-red-400"
                               >
                                 <RotateCcw className="h-3.5 w-3.5" />
-                              </button>
+                              </button>}
                             </>
                           ) : (
                             <>
                               <button
                                 type="button"
-                                onClick={() =>
-                                  openMarkPaidModal(
-                                    apt,
-                                    selectedMonthKey,
-                                    arrears.unpaidMonths
-                                  )
-                                }
+                                onClick={() => setPaying({ apt, monthKey: selectedMonthKey })}
                                 className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white shadow-2xs hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200 transition-colors"
                               >
-                                <span>{t.payments.markPaid}</span>
+                                <span>{isPartial ? t.payments.payRest : t.payments.markPaid}</span>
                               </button>
                               {arrears.unpaidMonths.length > 0 && <a
                                 href={waUrl}
@@ -814,181 +756,7 @@ export function PaymentsTab() {
         )}
       </div>
 
-      {/* Multi-Month / Clear Arrears Payment Modal */}
-      {modalInfo && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="payment-modal-title"
-          className="ss-animate-backdrop fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs"
-          onClick={() => setModalInfo(null)}
-        >
-          <div
-            className="ss-animate-modal w-full max-w-md overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
-              <div>
-                <h3
-                  id="payment-modal-title"
-                  className="text-sm font-semibold text-zinc-950 dark:text-zinc-100"
-                >
-                  {t.payments.modalTitle}
-                </h3>
-                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                  {modalInfo.apt.unitLabel} — {modalInfo.apt.residentName || "—"} (
-                  {formatMonthLabel(modalInfo.targetMonthKey, locale)})
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label={t.payments.cancel}
-                onClick={() => setModalInfo(null)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleConfirmPayment} className="space-y-4 p-5">
-              {/* Multi-month & Clear All Arrears Picker */}
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  {t.payments.monthsCountLabel}
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { cnt: 1, label: `1 ${t.payments.monthsLabel}` },
-                    { cnt: 3, label: t.payments.presetTrimestriel },
-                    { cnt: 6, label: t.payments.presetSemestriel },
-                    { cnt: 12, label: t.payments.presetAnnuel },
-                  ].map((preset) => (
-                    <button
-                      key={preset.cnt}
-                      type="button"
-                      onClick={() => {
-                        setClearAllArrears(false);
-                        setSelectedMonthsCount(preset.cnt);
-                      }}
-                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                        !clearAllArrears && selectedMonthsCount === preset.cnt
-                          ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-                          : "border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                      }`}
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-
-                  {modalInfo.unpaidMonths.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setClearAllArrears(true)}
-                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                        clearAllArrears
-                          ? "border-emerald-700 bg-emerald-700 text-white"
-                          : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300"
-                      }`}
-                    >
-                      {t.payments.payAllArrears} ({modalInfo.unpaidMonths.length})
-                    </button>
-                  )}
-                </div>
-
-                {monthsToSettle.length > 1 && (
-                  <p className="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    {monthsToSettle
-                      .map((mk) => formatMonthLabel(mk, locale))
-                      .join(" • ")}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  {t.payments.amountLabel}
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  required
-                  value={payAmount}
-                  onChange={(e) => setPayAmount(Number(e.target.value))}
-                  className="w-full rounded-lg border border-zinc-200 px-3 py-2 tabular-nums text-sm font-semibold text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-                />
-                {payAmount > 0 && payAmount < modalInfo.apt.monthlyFee && (
-                  <p role="status" className="mt-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
-                    {t.payments.belowFeeHint.replace("{fee}", formatMAD(modalInfo.apt.monthlyFee, locale))}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  {t.payments.methodLabel}
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(["cash", "virement", "cheque"] as PaymentMethod[]).map(
-                    (m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setPayMethod(m)}
-                        className={`rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors ${
-                          payMethod === m
-                            ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-                            : "border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                        }`}
-                      >
-                        {t.payments.methods[m]}
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  {t.payments.noteLabel}
-                </label>
-                <input
-                  type="text"
-                  value={payNote}
-                  onChange={(e) => setPayNote(e.target.value)}
-                  placeholder={t.payments.notePlaceholder}
-                  className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-                />
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg border border-zinc-200/80 bg-zinc-50 px-3.5 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-950">
-                <span className="font-medium text-zinc-500 dark:text-zinc-400">
-                  {t.payments.totalLabel} ({monthsToSettle.length}{" "}
-                  {t.payments.monthsLabel})
-                </span>
-                <span className="tabular-nums text-sm font-bold text-zinc-950 dark:text-zinc-100">
-                  {formatMAD(payAmount * monthsToSettle.length, locale)}
-                </span>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setModalInfo(null)}
-                  className="rounded-lg border border-zinc-200 px-3.5 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                >
-                  {t.payments.cancel}
-                </button>
-                <button
-                  type="submit" disabled={submitting}
-                  className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
-                >
-                  {t.payments.confirmPayment}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {paying && <PaymentModal apt={paying.apt} monthKey={paying.monthKey} onClose={closeModal} />}
     </div>
   );
 }

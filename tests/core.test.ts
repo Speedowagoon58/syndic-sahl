@@ -2,9 +2,19 @@ import { isVerifiedDirectoryFounder, getVerifiedDirectoryEmail, getDirectoryBuil
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  canAddPayment,
   computeApartmentArrears,
   computeBuildingSummary,
+  defaultFeeStart,
+  feeForMonth,
+  feeHistoryAfterChange,
   formatDateTimeShort,
+  formatOwedMonth,
+  getMonthBalance,
+  getReceiptProgress,
+  isMonthSettled,
+  listOpenMonths,
+  spreadPayment,
   generateReceiptNumber,
   getBillingCycleMonths,
   getPlanAccess,
@@ -195,6 +205,71 @@ describe("calculations", () => {
     assert.equal(summary.paidCount, 0);
     assert.equal(summary.totalActiveUnits, 2);
     assert.equal(summary.totalArrears, 250 + 900);
+  });
+
+  it("counts what was really paid when a month is paid in parts", () => {
+    const apt = sampleApartments[0];
+    const pay = (id: string, monthKey: string, amount: number, day = "05") =>
+      ({ ...samplePayments[0], id, monthKey, amount, receiptNumber: id, paidAt: `${monthKey}-${day}T10:00:00.000Z` });
+    const parts = [pay("r2", "2026-03", 50.1, "20"), pay("r1", "2026-03", 100, "05")];
+    const all = [...samplePayments, ...parts];
+
+    const march = getMonthBalance(apt, all, "2026-03");
+    assert.deepEqual([march.due, march.paid, march.remaining], [250, 150.1, 99.9]);
+    assert.deepEqual(march.payments.map((p) => p.id), ["r1", "r2"]);
+    assert.equal(isMonthSettled(march), false);
+    assert.equal(canAddPayment(march, 99.9), true);
+    assert.equal(canAddPayment(march, 99.91), false);
+
+    const arrears = computeApartmentArrears(apt, all, "2026-03", "2026-01");
+    assert.deepEqual(arrears, { unpaidMonths: ["2026-03"], totalOwed: 99.9, partialMonths: { "2026-03": 99.9 } });
+    assert.match(formatOwedMonth("2026-03", arrears.partialMonths, "fr"), /\(reste 99,90 MAD\)$/);
+    assert.equal(formatOwedMonth("2026-02", arrears.partialMonths, "fr").includes("("), false);
+
+    const summary = computeBuildingSummary(sampleBuilding, sampleApartments, all, sampleExpenses, "2026-03");
+    assert.equal(summary.paidCount, 0);
+    assert.equal(summary.monthCollected, 150.1);
+    assert.equal(summary.totalArrears, 99.9 + 900);
+
+    assert.deepEqual(getReceiptProgress(apt, all, parts[1]), { due: 250, paidToDate: 100, remaining: 150 });
+    assert.deepEqual(getReceiptProgress(apt, all, parts[0]), { due: 250, paidToDate: 150.1, remaining: 99.9 });
+
+    const settled = [...all, pay("r3", "2026-03", 99.9, "25")];
+    assert.equal(isMonthSettled(getMonthBalance(apt, settled, "2026-03")), true);
+    assert.equal(computeApartmentArrears(apt, settled, "2026-03", "2026-01").totalOwed, 0);
+
+    const open = listOpenMonths(apt, all, "2026-01", 3);
+    assert.deepEqual(open.map((m) => m.monthKey), ["2026-03", "2026-04", "2026-05"]);
+    assert.deepEqual(spreadPayment(400, open), {
+      parts: [
+        { monthKey: "2026-03", amount: 99.9 },
+        { monthKey: "2026-04", amount: 250 },
+        { monthKey: "2026-05", amount: 50.1 },
+      ],
+      excess: 0,
+    });
+    assert.equal(spreadPayment(700, open).excess, 100.1);
+  });
+
+  it("keeps past months at the fee that applied then", () => {
+    const start = "2026-01";
+    const base = { ...sampleApartments[0], monthlyFee: 250 };
+    const raised = { ...base, monthlyFee: 300, feeHistory: feeHistoryAfterChange(base, 300, "2026-03", start) };
+    assert.deepEqual(raised.feeHistory, [{ until: "2026-02", fee: 250 }]);
+    assert.deepEqual(["2025-12", "2026-02", "2026-03", "2027-01"].map((m) => feeForMonth(raised, m)), [250, 250, 300, 300]);
+    assert.equal(computeApartmentArrears(raised, [], "2026-04", start).totalOwed, 250 * 2 + 300 * 2);
+
+    assert.deepEqual(feeHistoryAfterChange(raised, 350, "2026-05", start), [{ until: "2026-02", fee: 250 }, { until: "2026-04", fee: 300 }]);
+    assert.deepEqual(feeHistoryAfterChange(raised, 350, "2026-02", start), [{ until: "2026-01", fee: 250 }], "a later change replaces what it covers");
+    assert.deepEqual(feeHistoryAfterChange(raised, 350, start, start), [], "correcting from the start leaves no history");
+    assert.deepEqual(feeHistoryAfterChange(raised, 250, "2026-03", start), [], "undoing the change leaves no history");
+
+    assert.equal(defaultFeeStart(null, "2026-05"), "2026-05");
+    assert.equal(defaultFeeStart("2026-03", "2026-05"), "2026-05");
+    assert.equal(defaultFeeStart("2026-12", "2026-05"), "2027-01");
+
+    const free = { ...base, monthlyFee: 0, feeHistory: feeHistoryAfterChange(base, 0, "2026-03", start) };
+    assert.deepEqual(computeApartmentArrears(free, [], "2026-04", start).unpaidMonths, ["2026-01", "2026-02"]);
   });
 
   it("enforces strict trial, active, and expired plan access without free-tier bypass", () => {

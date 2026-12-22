@@ -24,6 +24,7 @@ import {
 import { ComplexField } from "./Complex";
 import { JoinCodeCard } from "@/components/JoinCodeCard";
 import { ComplexMembership } from "@/components/ComplexMembership";
+import { UnitFeeField } from "@/components/UnitFeeField";
 import { useApp } from "@/context/AppContext";
 import {
   computeBuildingSummary,
@@ -761,21 +762,7 @@ export function SettingsTab() {
                   <option value="annual">{t.payments.cycleShort.annual}</option>
                 </select>
               </div>
-              <div className="sm:col-span-2">
-                <input
-                  type="number"
-                  min={0}
-                  defaultValue={apt.monthlyFee}
-                  onBlur={(e) => {
-                    const val = readFee(e.target.value, apt.monthlyFee);
-                    e.target.value = String(val);
-                    if (val !== apt.monthlyFee) {
-                      updateApartment(apt.id, { monthlyFee: val });
-                    }
-                  }}
-                  className="w-full rounded-md border border-zinc-200/80 bg-white px-2.5 py-1 tabular-nums text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
-                />
-              </div>
+              <UnitFeeField apt={apt} />
               <div className="sm:col-span-1 text-end">
                 <button
                   type="button"

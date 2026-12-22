@@ -47,6 +47,7 @@ assert.equal(await post(reverse,"foreign"),403)
 assert.equal(await post(reverse,"owner",async id=>id!=="1"),402)
 assert.equal(await post(reverse),200)
 assert.equal((await query`select * from syndic_expenses`).length,0)
+query.transaction=async(queries)=>{const out=[];for(const q of queries)out.push(await q);return out};
 const {insertReceipts, validReceipt} = await import("../src/lib/receipt-write.ts");
 const receipt = {id:"p1",buildingId:"1",apartmentId:"1",monthKey:"2026-11",amount:200.01,
   method:"cash",note:"original",receiptNumber:"REC-1",paidAt:"2026-11-01T00:00:00.000Z"};

@@ -1,5 +1,6 @@
 import { normalizeBillingCycle } from "./calculations";
 import { photoLink } from "./photo-links";
+import { readFeeHistory } from "./workspace-input";
 import type { Apartment, Expense, Payment, SubscriptionRequest } from "./types";
 
 type Row = Record<string, unknown>;
@@ -14,6 +15,7 @@ export function mapApartment(a: Row): Apartment {
     residentName: String(a.resident_name ?? ""),
     phone: String(a.phone ?? ""),
     monthlyFee: Number(a.monthly_fee),
+    feeHistory: readFeeHistory(a.fee_history),
     billingCycle: normalizeBillingCycle(a.billing_cycle),
     active: Boolean(a.active),
     sortOrder: Number(a.sort_order ?? 1),
