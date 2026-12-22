@@ -66,7 +66,7 @@ export function AuthPageShell({ mode }: AuthPageShellProps) {
           href="/landing"
           className="inline-flex items-center gap-2 text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
           <span>{isAr ? "صفحة التقديم" : locale === "en" ? "Overview" : "Présentation"}</span>
         </Link>
 
@@ -147,15 +147,15 @@ export function AuthPageShell({ mode }: AuthPageShellProps) {
         >
           <span>
             {isAr
-              ? "الاستمرار نحو فضاء العمارة التجريبي"
+              ? "المتابعة إلى لوحة التحكم"
               : locale === "en" ? "Continue to the dashboard" : "Continuer vers le tableau de bord"}
           </span>
-          <ArrowRight className="h-3.5 w-3.5" />
+          <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
         </Link>
       </main>
 
       <footer className="py-3 text-center text-[11px] text-zinc-400 dark:text-zinc-500">
-        {APP_NAME} • {locale === "en" ? "Morocco" : "Maroc"}
+        {isAr ? APP_NAME_AR : APP_NAME} • {isAr ? "المغرب" : locale === "en" ? "Morocco" : "Maroc"}
       </footer>
     </div>
   );
