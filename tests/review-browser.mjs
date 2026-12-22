@@ -128,6 +128,39 @@ const checks = {
     assert.deepEqual(errors, []);
     await page.close();
   },
+  async "a payment sent again after a lost answer is the same payment, not a second one"() {
+    const { page, errors, state } = await openCloud();
+    await page.locator("tbody button", { hasText: "Marquer payé" }).first().waitFor();
+    let offline = true;
+    const sent = [];
+    await page.route("**/api/workspace", (r) => {
+      const post = r.request().method() === "POST";
+      if (post) sent.push(r.request().postDataJSON().payload.payment);
+      if (offline) return r.abort();
+      return r.fulfill({ json: post ? { mode: "neon", ok: true } : state });
+    });
+    const dialog = page.getByRole("dialog");
+    const pay = async (button) => {
+      await page.locator("tbody button", { hasText: button }).first().click();
+      await dialog.getByRole("button", { name: /^1 / }).click();
+      await dialog.locator('input[type="number"]').fill("50");
+      await dialog.locator('button[type="submit"]').click();
+    };
+    await pay("Marquer payé");
+    await page.getByText("Erreur de synchronisation").waitFor();
+    offline = false;
+    await dialog.locator('button[type="submit"]').click();
+    await dialog.waitFor({ state: "detached" });
+    assert.equal(sent.length, 2);
+    assert.deepEqual(sent[1], sent[0]);
+    // The same amount again, on purpose this time, is a payment of its own.
+    await pay("Encaisser le reste");
+    await dialog.waitFor({ state: "detached" });
+    assert.notEqual(sent[2].id, sent[0].id);
+    assert.notEqual(sent[2].receiptNumber, sent[0].receiptNumber);
+    assert.deepEqual(errors, []);
+    await page.close();
+  },
   async "a month is paid in parts, in three languages, on phone and desktop"() {
     for (const lang of ["fr", "ar", "en"]) for (const width of [390, 1280]) {
       const { page, posts, errors } = await openCloud({ lang, width });

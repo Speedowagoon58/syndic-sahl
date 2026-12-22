@@ -1024,6 +1024,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const savingReceipts = useRef(false);
+  // A save can reach the server and lose its answer. Sent again with the same ids, it is recorded only once.
+  const unconfirmedReceipts = useRef<{ request: string; receipts: Payment[] } | null>(null);
   /** Saves receipts and returns them as saved, or null. Someone else may have used a number first. */
   const saveReceipts = useCallback(async (drafts: Payment[]): Promise<Payment[] | null> => {
     if (savingReceipts.current) return null;
@@ -1040,11 +1042,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       showToast(conflict);
       return null;
     }
+    const request = JSON.stringify(drafts.map((d) => [d.apartmentId, d.monthKey, d.amount, d.method, d.note]));
+    const pending = unconfirmedReceipts.current;
+    // Once one of its ids or numbers shows up in the workspace, that save is settled: start afresh.
+    const settled = data.payments.some((p) => pending?.receipts.some(
+      (r) => r.id === p.id || (r.buildingId === p.buildingId && r.receiptNumber === p.receiptNumber)
+    ));
     savingReceipts.current = true;
     try {
-      let created = numberReceipts(drafts, data.payments);
+      let created = pending?.request === request && !settled ? pending.receipts : numberReceipts(drafts, data.payments);
       if (cloudConnected) {
         for (let attempt = 0; ; attempt += 1) {
+          unconfirmedReceipts.current = { request, receipts: created };
           const response = await fetch("/api/workspace", {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify(created.length > 1
@@ -1054,6 +1063,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const result = await response.json().catch(() => ({}));
           if (response.ok) {
             if (result.mode !== "neon" || !result.ok) throw Error("Payment not confirmed");
+            unconfirmedReceipts.current = null;
             break;
           }
           const latest = await fetchWorkspace();
