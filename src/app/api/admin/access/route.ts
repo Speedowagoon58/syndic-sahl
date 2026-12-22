@@ -6,6 +6,7 @@ import {
   mapAccessGrantRow,
   normalizeAccessGrantStatus,
 } from "@/lib/auth-server";
+import { listVerifiedEmails } from "@/lib/auth-helpers";
 import { clerkClient } from "@clerk/nextjs/server";
 import { LIFETIME_EXPIRES_ISO, LIFETIME_TRIAL_DAYS, TRIAL_DAYS } from "@/lib/config";
 import { ensureNeonSchema, getSql } from "@/lib/neon";
@@ -21,7 +22,7 @@ async function verifiedUserId(userId: string, email: string): Promise<string | n
   if (!userId || !isClerkServerConfigured()) return null;
   try {
     const user = await (await clerkClient()).users.getUser(userId);
-    return user.emailAddresses.some((e) => e.emailAddress.trim().toLowerCase() === email) ? user.id : null;
+    return listVerifiedEmails(user.primaryEmailAddressId, user.emailAddresses).includes(email) ? user.id : null;
   } catch {
     return null;
   }

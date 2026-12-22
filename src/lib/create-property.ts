@@ -2,7 +2,7 @@ import type { NeonQueryFunction } from "@neondatabase/serverless";
 import type { AuthenticatedClerkIdentity } from "./auth-server";
 import type { PlatformAccessGrant } from "./types";
 import { LIFETIME_EXPIRES_ISO, LIFETIME_TRIAL_DAYS, TRIAL_DAYS } from "./config";
-import { getCurrentMonthKey } from "./calculations";
+import { getMoroccoMonthKey } from "./calculations";
 import { validSetup, numberOf, type Setup } from "./quick-start";
 
 export async function createProperty(sql:NeonQueryFunction<false,false>, owner:AuthenticatedClerkIdentity,
@@ -33,7 +33,7 @@ export async function createProperty(sql:NeonQueryFunction<false,false>, owner:A
     ), inserted as (
       insert into syndic_buildings(id,owner_id,name,complex_name,city,default_monthly_fee,opening_balance,
         start_month,rib,share_slug,share_pin,show_names_publicly,plan_status,trial_ends_at,plan_expires_at)
-      select id,${uid},name,${complex},${draft.city.trim()},fee,balance,${getCurrentMonthKey()},rib,slug,'',false,
+      select id,${uid},name,${complex},${draft.city.trim()},fee,balance,${getMoroccoMonthKey()},rib,slug,'',false,
         ${lifetime?"active":"trial"},${expiry},${lifetime?expiry:null}
       from input where (${founder} or exists (
         select 1 from syndic_access_grants g,capacity c where g.id=${grant?.id??null} and g.status='approved'

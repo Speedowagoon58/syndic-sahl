@@ -59,7 +59,7 @@ export default function HomePage() {
   const [reqPhone, setReqPhone] = useState("");
   const [reqSubmitting, setReqSubmitting] = useState(false);
   const [buildingInvalid, setBuildingInvalid] = useState(false);
-  const [requestFailed, setRequestFailed] = useState(false);
+  const [requestFailed, setRequestFailed] = useState<string | null>(null);
   const buildingInput = useRef<HTMLInputElement>(null);
 
   if (!hydrated || !workspaceReady) {
@@ -153,7 +153,7 @@ export default function HomePage() {
         buildingInput.current?.focus();
         return;
       }
-      setRequestFailed(false);
+      setRequestFailed(null);
       setReqSubmitting(true);
       try {
         const res = await requestPlatformAccess({
@@ -165,9 +165,10 @@ export default function HomePage() {
           phone: reqPhone.trim(),
         });
         if (res.ok) showToast(t.common.accessPendingTitle);
-        else setRequestFailed(true);
+        else setRequestFailed(res.error === "verified_email_required"
+          ? t.common.verifiedEmailRequired : t.common.accessRequestFailed);
       } catch {
-        setRequestFailed(true);
+        setRequestFailed(t.common.accessRequestFailed);
       } finally {
         setReqSubmitting(false);
       }
@@ -387,7 +388,7 @@ export default function HomePage() {
                   />
                 </div>
                 {requestFailed && (
-                  <p role="alert" className="text-sm text-red-700 dark:text-red-300">{t.common.accessRequestFailed}</p>
+                  <p role="alert" className="text-sm text-red-700 dark:text-red-300">{requestFailed}</p>
                 )}
                 <button
                   type="submit"

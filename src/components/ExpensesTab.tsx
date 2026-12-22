@@ -17,9 +17,10 @@ import {
   computeAllTimeCategoryTotals,
   formatDateShort,
   formatMAD,
+  getLocalDateKey,
 } from "@/lib/calculations";
 import { exportExpensesCsv } from "@/lib/export-csv";
-import { compressImageToDataUrl } from "@/lib/image";
+import { readChosenPhoto } from "@/lib/image";
 import { ReceiptLightbox } from "@/components/ReceiptLightbox";
 import type { ExpenseCategory } from "@/lib/types";
 
@@ -49,6 +50,7 @@ export function ExpensesTab() {
     buildingExpenses,
     selectedMonthKey,
     addExpense,
+    showToast,
     deleteExpense,
   } = useApp();
 
@@ -56,7 +58,7 @@ export function ExpensesTab() {
   const [category, setCategory] = useState<ExpenseCategory>("eau_electricite");
   const [amount, setAmount] = useState<string>("");
   const [expenseDate, setExpenseDate] = useState<string>(() =>
-    new Date().toISOString().slice(0, 10)
+    getLocalDateKey()
   );
   const [description, setDescription] = useState("");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -93,10 +95,8 @@ export function ExpensesTab() {
   );
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const compressed = await compressImageToDataUrl(file);
-    setPhotoUrl(compressed);
+    const photo = await readChosenPhoto(e, () => showToast(t.common.photoUnreadable));
+    if (photo) setPhotoUrl(photo);
   };
 
   const handleSubmit = (e: React.FormEvent) => {

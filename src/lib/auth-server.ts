@@ -5,6 +5,7 @@ import {
   getFounderEmails,
   isClerkServerConfigured,
   isFounderIdentity,
+  listVerifiedEmails,
   mapAccessGrantRow,
   mapMembershipRow,
   maskEmailAddress,
@@ -32,7 +33,7 @@ export {
 export type { AuthenticatedClerkIdentity, UserMembershipMatch };
 
 /**
- * Resolves the signed-in Clerk identity and verified/listed lowercased emails.
+ * Resolves the signed-in Clerk identity and its verified lowercased emails.
  * Returns null when unauthenticated or when Clerk is not configured.
  */
 export async function getAuthenticatedClerkIdentity(): Promise<AuthenticatedClerkIdentity | null> {
@@ -44,14 +45,8 @@ export async function getAuthenticatedClerkIdentity(): Promise<AuthenticatedCler
     const user = await currentUser();
     if (!user) return null;
 
-    const rawEmails = user.emailAddresses
-      .map((e) => e.emailAddress.trim().toLowerCase())
-      .filter(Boolean);
-    const emails = Array.from(new Set(rawEmails));
-    const primaryObj =
-      user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId) ??
-      user.emailAddresses[0];
-    const primaryEmail = primaryObj?.emailAddress.trim().toLowerCase() ?? emails[0] ?? "";
+    const emails = listVerifiedEmails(user.primaryEmailAddressId, user.emailAddresses);
+    const primaryEmail = emails[0] ?? "";
     const fullName =
       user.fullName?.trim() ||
       [user.firstName, user.lastName].filter(Boolean).join(" ").trim() ||

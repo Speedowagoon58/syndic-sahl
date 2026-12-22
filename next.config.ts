@@ -33,8 +33,20 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: securityHeaders,
       },
+      // Headers set here win over the ones a route returns, so /api/photo is left out of the next two:
+      // it sends a stricter policy and lets the browser keep a photo for an hour.
       {
-        source: "/api/:path*",
+        source: "/((?!api/photo/).*)",
+        headers: [
+          {
+            // Limits what an injected tag could do without touching Clerk's scripts and forms.
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+          },
+        ],
+      },
+      {
+        source: "/api/((?!photo/).*)",
         headers: [
           {
             key: "Cache-Control",

@@ -1,5 +1,9 @@
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
+import { isClerkServerConfigured } from "./auth-helpers";
 import { createSeedData } from "./seed";
+
+/** Keeps two receipts of one building from sharing a number. */
+export const RECEIPT_NUMBER_INDEX = "idx_syndic_pay_receipt";
 
 let cachedSql: NeonQueryFunction<false, false> | null = null;
 let schemaReadyPromise: Promise<void> | null = null;
@@ -18,6 +22,11 @@ export function isNeonConfigured(): boolean {
 export function getSql(): NeonQueryFunction<false, false> | null {
   const url = getDatabaseUrl();
   if (!url) return null;
+  // Without sign-in keys the routes treat the caller as the local developer. In production that
+  // would open every building to anyone, so a missing key must stop the app instead.
+  if (process.env.NODE_ENV === "production" && !isClerkServerConfigured()) {
+    throw new Error("CLERK_SECRET_KEY and NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY are required in production");
+  }
   if (!cachedSql) {
     cachedSql = neon(url);
   }
@@ -208,6 +217,9 @@ export async function ensureNeonSchema(): Promise<void> {
       await Promise.all([
         sql`create index if not exists idx_syndic_apt_building on syndic_apartments(building_id, sort_order)`,
         sql`create index if not exists idx_syndic_pay_building on syndic_payments(building_id, month_key)`,
+        // Data written before this rule may hold duplicates; that must never stop the app from starting.
+        sql`create unique index if not exists idx_syndic_pay_receipt on syndic_payments(building_id, receipt_number)`
+          .catch((error) => console.error("[neon] receipt number index not created", error)),
         sql`create index if not exists idx_syndic_exp_building on syndic_expenses(building_id, expense_date desc)`,
         sql`create index if not exists idx_syndic_members_building on syndic_memberships(building_id)`,
         sql`create index if not exists idx_syndic_members_email on syndic_memberships(lower(email))`,

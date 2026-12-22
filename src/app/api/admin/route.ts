@@ -6,9 +6,10 @@ import {
   mapAccessGrantRow,
 } from "@/lib/auth-server";
 import { ensureNeonSchema, getSql } from "@/lib/neon";
+import { mapSubscriptionRequest } from "@/lib/workspace-rows";
 import type { Building, SubscriptionRequest } from "@/lib/types";
 
-export async function GET() {
+export async function GET(request: Request) {
   const clerkActive = isClerkServerConfigured();
   const identity = clerkActive ? await getAuthenticatedClerkIdentity() : null;
 
@@ -36,7 +37,11 @@ export async function GET() {
         where active = true
         group by building_id
       `,
-      sql`select * from syndic_subscription_requests order by created_at desc`,
+      sql`
+        select id, building_id, building_name, reference_code, plan, amount_mad, channel, note, status,
+               created_at, coalesce(proof_photo_url, '') <> '' as has_photo
+        from syndic_subscription_requests order by created_at desc
+      `,
       sql`
         select * from syndic_access_grants
         order by case status when 'pending' then 1 when 'approved' then 2 else 3 end asc,
@@ -68,19 +73,10 @@ export async function GET() {
       createdAt: new Date(String(b.created_at)).toISOString(),
     }));
 
-    const subscriptionRequests: SubscriptionRequest[] = sRows.map((s) => ({
-      id: String(s.id),
-      buildingId: String(s.building_id),
-      buildingName: String(s.building_name),
-      referenceCode: String(s.reference_code),
-      plan: s.plan as SubscriptionRequest["plan"],
-      amountMAD: Number(s.amount_mad),
-      channel: s.channel as SubscriptionRequest["channel"],
-      proofPhotoUrl: s.proof_photo_url ? String(s.proof_photo_url) : null,
-      note: String(s.note ?? ""),
-      status: s.status as SubscriptionRequest["status"],
-      createdAt: new Date(String(s.created_at)).toISOString(),
-    }));
+    const origin = new URL(request.url).origin;
+    const subscriptionRequests: SubscriptionRequest[] = sRows.map((s) =>
+      mapSubscriptionRequest(s, origin)
+    );
 
     const accessGrants = gRows.map((g) =>
       mapAccessGrantRow(g as Record<string, unknown>, true)

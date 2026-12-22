@@ -62,6 +62,7 @@ create table if not exists public.payments (
 
 create index if not exists payments_building_month_idx on public.payments(building_id, month_key);
 create index if not exists payments_apartment_id_idx on public.payments(apartment_id);
+create unique index if not exists payments_building_receipt_number_idx on public.payments(building_id, receipt_number);
 
 -- 4. Building Expenses & Receipt Photos
 create table if not exists public.expenses (

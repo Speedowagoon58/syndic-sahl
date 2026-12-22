@@ -23,6 +23,9 @@ export async function POST(request: Request) {
   if (clerkActive && !identity) {
     return NextResponse.json({ ok: false, error: "auth_required" }, { status: 401 });
   }
+  if (identity && !identity.primaryEmail) {
+    return NextResponse.json({ ok: false, error: "verified_email_required" }, { status: 400 });
+  }
 
   let body: {
     fullName?: unknown;

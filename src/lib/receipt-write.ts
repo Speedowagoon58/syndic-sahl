@@ -1,9 +1,12 @@
 import type { NeonQueryFunction } from "@neondatabase/serverless";
+import { RECEIPT_NUMBER_INDEX } from "./neon";
 import type { Payment } from "./types";
+
+const METHODS = new Set(["cash", "virement", "cheque"]);
 
 export function validReceipt(p: Payment | undefined): p is Payment {
   return !!p && [p.id, p.buildingId, p.apartmentId, p.receiptNumber, p.method]
-    .every(v => typeof v === "string" && !!v.trim()) &&
+    .every(v => typeof v === "string" && !!v.trim()) && METHODS.has(p.method) &&
     typeof p.monthKey === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(p.monthKey) &&
     typeof p.paidAt === "string" && Number.isFinite(Date.parse(p.paidAt)) &&
     typeof p.note === "string" && Number.isFinite(p.amount) && p.amount > 0 &&
@@ -35,6 +38,7 @@ export async function insertReceipts(sql: NeonQueryFunction<false, false>, payme
       join syndic_payments stored using
         (id, building_id, apartment_id, month_key, amount, method, receipt_number, note, paid_at)
     `;
-    return Number(matches[0]?.matched) === payments.length ? "replayed" : "conflict";
+    if (Number(matches[0]?.matched) === payments.length) return "replayed";
+    return (error as {constraint?: string}).constraint === RECEIPT_NUMBER_INDEX ? "number_taken" : "conflict";
   }
 }

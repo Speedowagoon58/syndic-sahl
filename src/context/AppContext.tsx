@@ -16,7 +16,9 @@ import {
   generateReceiptNumber,
   getBuildingReferenceCode,
   getCurrentMonthKey,
+  getLocalDateKey,
   getPlanAccess,
+  readFee,
   slugifyBuildingName,
   type PlanAccessInfo,
 } from "@/lib/calculations";
@@ -95,6 +97,23 @@ function syncWorkspaceAction(
     });
 }
 
+function monthsFromNow(months: number): string {
+  if (months === 1200) return LIFETIME_EXPIRES_ISO;
+  const date = new Date();
+  date.setMonth(date.getMonth() + months);
+  return date.toISOString();
+}
+
+/** Gives each receipt the next free number of its building, so every building has its own sequence. */
+function numberReceipts(drafts: Payment[], saved: Payment[]): Payment[] {
+  const known = saved.filter((p) => p.buildingId === drafts[0]?.buildingId);
+  return drafts.map((draft) => {
+    const numbered = { ...draft, receiptNumber: generateReceiptNumber(known, draft.monthKey) };
+    known.push(numbered);
+    return numbered;
+  });
+}
+
 interface CreateBuildingInput {
   name: string;
   complexName?: string;
@@ -150,7 +169,7 @@ interface AppContextValue {
   setWhatsappLang: (lang: WhatsAppLang) => void;
   setActiveBuildingId: (buildingId: string) => void;
   showToast: (message: string) => void;
-  refreshWorkspace: () => Promise<void>;
+  refreshWorkspace: () => Promise<boolean>;
   requestPlatformAccess: (input: {
     fullName: string;
     buildingName: string;
@@ -238,11 +257,13 @@ interface AppContextValue {
     proofPhotoUrl: string | null;
     note: string;
   }) => string;
-  adminApproveRequest: (requestId: string) => void;
-  adminRejectRequest: (requestId: string) => void;
-  adminActivateBuilding: (buildingId: string, months: number) => void;
-  adminSetBuildingExpired: (buildingId: string) => void;
-  adminRestoreBuildingTrial: (buildingId: string) => void;
+  /** Founder actions resolve to true once the server has saved them. */
+  adminApproveRequest: (requestId: string) => Promise<boolean>;
+  adminRejectRequest: (requestId: string) => Promise<boolean>;
+  /** Adds 6 or 12 months; 1200 means lifetime. */
+  adminActivateBuilding: (buildingId: string, months: number) => Promise<boolean>;
+  adminSetBuildingExpired: (buildingId: string) => Promise<boolean>;
+  adminRestoreBuildingTrial: (buildingId: string) => Promise<boolean>;
   inviteMember: (input: {
     buildingId: string;
     email: string;
@@ -381,18 +402,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const refreshWorkspace = useCallback(async () => {
+  const fetchWorkspace = useCallback(async (): Promise<Record<string, unknown> | null> => {
     try {
-      const res = await fetch("/api/workspace");
-      if (!res.ok) return;
-      const remote = (await res.json()) as Record<string, unknown>;
-      if (remote) {
-        applyRemoteWorkspace(remote);
-      }
+      const res = await fetch("/api/workspace", { cache: "no-store" });
+      if (!res.ok) return null;
+      const remote = (await res.json()) as Record<string, unknown> | null;
+      if (remote) applyRemoteWorkspace(remote);
+      return remote;
     } catch {
-      // Ignore network errors silently during background refresh
+      return null;
     }
   }, [applyRemoteWorkspace]);
+
+  const refreshWorkspace = useCallback(
+    async () => Boolean(await fetchWorkspace()),
+    [fetchWorkspace]
+  );
 
   useEffect(() => {
     if (!hydrated) return;
@@ -529,7 +554,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return getPlanAccess(activeBuilding, activeUnitsCount);
   }, [activeBuilding, activeUnitsCount, hasBuildings]);
 
-  const t = translations[data.locale];
+  // The server only knows French and light mode. The first browser render must match it, or React
+  // discards the page and rebuilds it for everyone who uses Arabic, English or dark mode.
+  const locale = hydrated ? data.locale : "fr";
+  const theme = hydrated ? data.theme : "light";
+  const t = translations[locale];
 
   const handleSyncError = useCallback(
     (status?: number) => {
@@ -541,6 +570,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (cloudConnected) showToast(t.common.syncErrorToast);
     },
     [cloudConnected, showToast, t.common.readOnlyToast, t.common.syncErrorToast]
+  );
+
+  const shownData = useRef(data);
+  useEffect(() => {
+    shownData.current = data;
+  }, [data]);
+
+  /**
+   * Sends a change that is already on screen. If the server refuses it, or can't be reached,
+   * the screen goes back to what is really saved: a payment that was not cancelled, or an
+   * expense that was not recorded, must never look as if it was.
+   */
+  const sync = useCallback(
+    (action: string, payload: Record<string, unknown> = {}) => {
+      const before = shownData.current;
+      syncWorkspaceAction(action, payload, async (status) => {
+        handleSyncError(status);
+        if (!cloudConnected || (await refreshWorkspace())) return;
+        setData((prev) => ({
+          ...before,
+          locale: prev.locale,
+          theme: prev.theme,
+          whatsappLang: prev.whatsappLang,
+        }));
+      });
+    },
+    [cloudConnected, handleSyncError, refreshWorkspace]
   );
 
   const appendAuditEntry = useCallback(
@@ -611,7 +667,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ownedByMe: true,
         complexName: input.complexName?.trim(),
         city: input.city.trim() || "Casablanca",
-        defaultMonthlyFee: Math.max(0, Number(input.defaultMonthlyFee) || 200),
+        defaultMonthlyFee: readFee(input.defaultMonthlyFee, 200),
         openingBalance: Number(input.openingBalance) || 0,
         startMonth: getCurrentMonthKey(now),
         rib: input.rib.trim(),
@@ -630,7 +686,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         unitLabel: u.unitLabel.trim() || `Apt ${idx + 1}`,
         residentName: u.residentName.trim(),
         phone: u.phone.trim(),
-        monthlyFee: Math.max(0, Number(u.monthlyFee) || newBuilding.defaultMonthlyFee),
+        monthlyFee: readFee(u.monthlyFee, newBuilding.defaultMonthlyFee),
         billingCycle: u.billingCycle ?? "monthly",
         active: true,
         sortOrder: idx + 1,
@@ -780,11 +836,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           myRoles: nextRoles,
         };
       });
-      syncWorkspaceAction("delete_building", { buildingId }, handleSyncError);
+      sync("delete_building", { buildingId });
       showToast(t.common.saved);
       return true;
     },
-    [cloudConnected, data.buildings, data.myRoles, handleSyncError, showToast, t.common.saved]
+    [cloudConnected, data.buildings, data.myRoles, sync, showToast, t.common.saved]
   );
 
   const updateBuildingSettings = useCallback(
@@ -814,17 +870,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ),
       }));
       if (target) {
-        syncWorkspaceAction(
-          "update_building",
-          { building: { ...target, ...patch } },
-          handleSyncError
-        );
+        sync("update_building", { building: { ...target, ...patch } });
         appendAuditEntry(buildingId, "update_building", patch.name ?? target.name);
       }
       showToast(t.settings.savedToast);
       return true;
     },
-    [appendAuditEntry, data.buildings, guardWritable, handleSyncError, showToast, t.settings.savedToast]
+    [appendAuditEntry, data.buildings, guardWritable, sync, showToast, t.settings.savedToast]
   );
 
   const addApartment = useCallback(
@@ -846,7 +898,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         unitLabel: input.unitLabel.trim() || `Apt ${maxOrder + 1}`,
         residentName: input.residentName.trim(),
         phone: input.phone.trim(),
-        monthlyFee: Math.max(0, Number(input.monthlyFee) || activeBuilding.defaultMonthlyFee),
+        monthlyFee: readFee(input.monthlyFee, activeBuilding.defaultMonthlyFee),
         billingCycle: input.billingCycle ?? "monthly",
         active: true,
         sortOrder: maxOrder + 1,
@@ -855,12 +907,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         apartments: [...prev.apartments, apt],
       }));
-      syncWorkspaceAction("add_apartments", { apartments: [apt] }, handleSyncError);
+      sync("add_apartments", { apartments: [apt] });
       appendAuditEntry(activeBuilding.id, "add_apartments", apt.unitLabel);
       showToast(t.common.saved);
       return true;
     },
-    [activeBuilding, appendAuditEntry, buildingApartments, guardWritable, handleSyncError, showToast, t.common.saved]
+    [activeBuilding, appendAuditEntry, buildingApartments, guardWritable, sync, showToast, t.common.saved]
   );
 
   const bulkAddApartments = useCallback(
@@ -885,10 +937,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           unitLabel: `${input.prefix.trim() || "Apt"} ${num}`,
           residentName: "",
           phone: "",
-          monthlyFee: Math.max(
-            0,
-            Number(input.monthlyFee) || activeBuilding.defaultMonthlyFee
-          ),
+          monthlyFee: readFee(input.monthlyFee, activeBuilding.defaultMonthlyFee),
           billingCycle: "monthly",
           active: true,
           sortOrder: maxOrder + i + 1,
@@ -898,11 +947,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         apartments: [...prev.apartments, ...created],
       }));
-      syncWorkspaceAction("add_apartments", { apartments: created }, handleSyncError);
+      sync("add_apartments", { apartments: created });
       showToast(t.common.saved);
       return true;
     },
-    [activeBuilding, buildingApartments, guardWritable, handleSyncError, showToast, t.common.saved]
+    [activeBuilding, buildingApartments, guardWritable, sync, showToast, t.common.saved]
   );
 
   const importApartmentsBatch = useCallback(
@@ -927,10 +976,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         unitLabel: u.unitLabel.trim() || `Apt ${maxOrder + idx + 1}`,
         residentName: u.residentName.trim(),
         phone: u.phone.trim(),
-        monthlyFee: Math.max(
-          0,
-          Number(u.monthlyFee) || activeBuilding.defaultMonthlyFee
-        ),
+        monthlyFee: readFee(u.monthlyFee, activeBuilding.defaultMonthlyFee),
         billingCycle: u.billingCycle ?? "monthly",
         active: true,
         sortOrder: maxOrder + idx + 1,
@@ -939,11 +985,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         apartments: [...prev.apartments, ...created],
       }));
-      syncWorkspaceAction("add_apartments", { apartments: created }, handleSyncError);
+      sync("add_apartments", { apartments: created });
       showToast(t.common.saved);
       return true;
     },
-    [activeBuilding, buildingApartments, guardWritable, handleSyncError, showToast, t.common.saved]
+    [activeBuilding, buildingApartments, guardWritable, sync, showToast, t.common.saved]
   );
 
   const updateApartment = useCallback(
@@ -965,62 +1011,71 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ),
       }));
       if (targetApt) {
-        syncWorkspaceAction(
-          "update_apartment",
-          { apartment: { ...targetApt, ...patch } },
-          handleSyncError
-        );
+        sync("update_apartment", { apartment: { ...targetApt, ...patch } });
       }
       showToast(t.common.saved);
       return true;
     },
-    [data.apartments, guardWritable, handleSyncError, showToast, t.common.saved]
+    [data.apartments, guardWritable, sync, showToast, t.common.saved]
   );
 
   const savingReceipts = useRef(false);
-  const saveReceipts = useCallback(async (created: Payment[], batch: boolean) => {
-    if (savingReceipts.current) return false;
+  /** Saves receipts and returns them as saved, or null. Someone else may have used a number first. */
+  const saveReceipts = useCallback(async (drafts: Payment[], batch: boolean): Promise<Payment[] | null> => {
+    if (savingReceipts.current) return null;
     const conflict = {
       fr: "Un reçu existe déjà pour un mois sélectionné. Aucun paiement ajouté.",
       ar: "يوجد وصل لأحد الأشهر المحددة. لم تُضف أي دفعة.",
       en: "A selected month already has a receipt. No payments added.",
     }[data.locale];
-    if (created.some(c => data.payments.some(p =>
-      p.apartmentId === c.apartmentId && p.monthKey === c.monthKey))) {
+    const alreadyPaid = (list: Payment[]) => drafts.some(d => list.some(p =>
+      p.apartmentId === d.apartmentId && p.monthKey === d.monthKey));
+    if (alreadyPaid(data.payments)) {
       showToast(conflict);
-      return false;
+      return null;
     }
     savingReceipts.current = true;
     try {
+      let created = numberReceipts(drafts, data.payments);
       if (cloudConnected) {
-        const response = await fetch("/api/workspace", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(batch
-            ? {action: "record_payments_batch", payload: {payments: created}}
-            : {action: "record_payment", payload: {payment: created[0]}}),
-        });
-        if (!response.ok) {
+        for (let attempt = 0; ; attempt += 1) {
+          const response = await fetch("/api/workspace", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(batch
+              ? {action: "record_payments_batch", payload: {payments: created}}
+              : {action: "record_payment", payload: {payment: created[0]}}),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.ok) {
+            if (result.mode !== "neon" || !result.ok) throw Error("Payment not confirmed");
+            break;
+          }
+          const latest = await fetchWorkspace();
+          if (result.error === "receipt_number_taken" && attempt < 2 && Array.isArray(latest?.payments)) {
+            const list = latest.payments as Payment[];
+            if (!alreadyPaid(list)) {
+              created = numberReceipts(drafts, list);
+              continue;
+            }
+          }
           if (response.status === 409) showToast(conflict);
           else handleSyncError(response.status);
-          await refreshWorkspace();
-          return false;
+          return null;
         }
-        const result = await response.json();
-        if (result.mode !== "neon" || !result.ok) throw Error("Payment not confirmed");
       }
       setData(prev => ({
         ...prev,
         payments: [...prev.payments, ...created.filter(c => !prev.payments.some(p => p.id === c.id))],
       }));
-      return true;
+      return created;
     } catch {
       handleSyncError();
       await refreshWorkspace();
-      return false;
+      return null;
     } finally {
       savingReceipts.current = false;
     }
-  }, [cloudConnected, data.locale, data.payments, handleSyncError, refreshWorkspace, showToast]);
+  }, [cloudConnected, data.locale, data.payments, fetchWorkspace, handleSyncError, refreshWorkspace, showToast]);
 
   const recordPayment = useCallback(
     async (input: {
@@ -1031,20 +1086,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       note: string;
     }): Promise<Payment | null> => {
       if (!guardWritable()) return null;
-      const receiptNumber = generateReceiptNumber(data.payments, input.monthKey);
-      const newPayment: Payment = {
+      const draft: Payment = {
         id: createId("pay"),
         buildingId: activeBuilding.id,
         apartmentId: input.apartmentId,
         monthKey: input.monthKey,
         amount: Math.max(1, Number(input.amount) || activeBuilding.defaultMonthlyFee),
         method: input.method,
-        receiptNumber,
+        receiptNumber: "",
         note: input.note.trim(),
         paidAt: new Date().toISOString(),
       };
 
-      if (!(await saveReceipts([newPayment], false))) return null;
+      const newPayment = (await saveReceipts([draft], false))?.[0];
+      if (!newPayment) return null;
       appendAuditEntry(
         activeBuilding.id,
         "record_payment",
@@ -1053,7 +1108,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       showToast(t.common.saved);
       return newPayment;
     },
-    [activeBuilding, appendAuditEntry, data.payments, guardWritable, saveReceipts, showToast, t.common.saved]
+    [activeBuilding, appendAuditEntry, guardWritable, saveReceipts, showToast, t.common.saved]
   );
 
   const recordPaymentsBatch = useCallback(
@@ -1068,31 +1123,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const uniqueMonths = Array.from(new Set(input.monthKeys)).sort();
       if (uniqueMonths.length === 0) return [];
 
-      const created: Payment[] = [];
-      let virtualList = [...data.payments];
       const nowIso = new Date().toISOString();
-
-      for (const mk of uniqueMonths) {
-        const receiptNumber = generateReceiptNumber(virtualList, mk);
-        const payment: Payment = {
+      const created = await saveReceipts(
+        uniqueMonths.map((monthKey) => ({
           id: createId("pay"),
           buildingId: activeBuilding.id,
           apartmentId: input.apartmentId,
-          monthKey: mk,
+          monthKey,
           amount: Math.max(
             1,
             Number(input.amountPerMonth) || activeBuilding.defaultMonthlyFee
           ),
           method: input.method,
-          receiptNumber,
+          receiptNumber: "",
           note: input.note.trim(),
           paidAt: nowIso,
-        };
-        created.push(payment);
-        virtualList = [...virtualList, payment];
-      }
-
-      if (!(await saveReceipts(created, true))) return [];
+        })),
+        true
+      );
+      if (!created) return [];
       const totalBatch = created.reduce((sum, p) => sum + p.amount, 0);
       appendAuditEntry(
         activeBuilding.id,
@@ -1102,7 +1151,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       showToast(t.common.saved);
       return created;
     },
-    [activeBuilding, appendAuditEntry, data.payments, guardWritable, saveReceipts, showToast, t.common.saved]
+    [activeBuilding, appendAuditEntry, guardWritable, saveReceipts, showToast, t.common.saved]
   );
 
   const cancelPayment = useCallback(
@@ -1113,7 +1162,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         payments: prev.payments.filter((p) => p.id !== paymentId),
       }));
-      syncWorkspaceAction("cancel_payment", { paymentId }, handleSyncError);
+      sync("cancel_payment", { paymentId });
       if (target) {
         appendAuditEntry(
           target.buildingId,
@@ -1123,7 +1172,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       return true;
     },
-    [appendAuditEntry, data.payments, guardWritable, handleSyncError]
+    [appendAuditEntry, data.payments, guardWritable, sync]
   );
 
   const addExpense = useCallback(
@@ -1140,7 +1189,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         buildingId: activeBuilding.id,
         category: input.category,
         amount: Math.max(1, Number(input.amount) || 0),
-        expenseDate: input.expenseDate || new Date().toISOString().slice(0, 10),
+        expenseDate: input.expenseDate || getLocalDateKey(),
         description: input.description.trim() || t.expenses.categories[input.category],
         receiptPhotoUrl: input.receiptPhotoUrl,
         createdAt: new Date().toISOString(),
@@ -1149,7 +1198,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         expenses: [exp, ...prev.expenses],
       }));
-      syncWorkspaceAction("add_expense", { expense: exp }, handleSyncError);
+      sync("add_expense", { expense: exp });
       appendAuditEntry(
         activeBuilding.id,
         "add_expense",
@@ -1158,7 +1207,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       showToast(t.common.saved);
       return true;
     },
-    [activeBuilding.id, appendAuditEntry, guardWritable, handleSyncError, showToast, t.common.saved, t.expenses.categories]
+    [activeBuilding.id, appendAuditEntry, guardWritable, sync, showToast, t.common.saved, t.expenses.categories]
   );
 
   const deleteExpense = useCallback(
@@ -1169,7 +1218,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         expenses: prev.expenses.filter((e) => e.id !== expenseId),
       }));
-      syncWorkspaceAction("delete_expense", { expenseId }, handleSyncError);
+      sync("delete_expense", { expenseId });
       if (target) {
         appendAuditEntry(
           target.buildingId,
@@ -1179,7 +1228,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       return true;
     },
-    [appendAuditEntry, data.expenses, guardWritable, handleSyncError]
+    [appendAuditEntry, data.expenses, guardWritable, sync]
   );
 
   const submitSubscriptionRequest = useCallback(
@@ -1207,181 +1256,130 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         subscriptionRequests: [req, ...prev.subscriptionRequests],
       }));
-      syncWorkspaceAction(
-        "submit_subscription_request",
-        { request: req },
-        handleSyncError
-      );
+      sync("submit_subscription_request", { request: req });
       showToast(t.subscription.submittedMsg);
       return refCode;
     },
-    [activeBuilding.id, activeBuilding.name, handleSyncError, showToast, t.subscription.submittedMsg]
+    [activeBuilding.id, activeBuilding.name, sync, showToast, t.subscription.submittedMsg]
+  );
+
+  /** Sends a founder change, then shows it with the end date the server decided on. */
+  const changePlan = useCallback(
+    async (
+      action: "admin_update_building_plan" | "update_subscription_request",
+      payload: Record<string, unknown>,
+      change: { buildingId?: string; building?: Partial<Building> }
+    ): Promise<boolean> => {
+      let planExpiresAt = change.building?.planExpiresAt ?? null;
+      if (cloudConnected) {
+        try {
+          const res = await fetch("/api/workspace", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action, payload }),
+          });
+          const json = await res.json();
+          if (!res.ok || !json.ok) throw new Error("plan_not_saved");
+          if (json.planExpiresAt) planExpiresAt = String(json.planExpiresAt);
+        } catch {
+          showToast(t.common.syncErrorToast);
+          return false;
+        }
+      }
+      setData((prev) => ({
+        ...prev,
+        subscriptionRequests: prev.subscriptionRequests.map((r) =>
+          r.id === payload.requestId
+            ? { ...r, status: payload.status as SubscriptionRequest["status"] }
+            : r
+        ),
+        buildings: prev.buildings.map((b) =>
+          change.building && b.id === change.buildingId
+            ? { ...b, ...change.building, planExpiresAt }
+            : b
+        ),
+      }));
+      showToast(t.common.saved);
+      return true;
+    },
+    [cloudConnected, showToast, t.common.saved, t.common.syncErrorToast]
   );
 
   const adminActivateBuilding = useCallback(
     (buildingId: string, months: number) => {
-      const expires = new Date();
-      expires.setMonth(expires.getMonth() + months);
-      const expiresIso = months === 1200 ? LIFETIME_EXPIRES_ISO : expires.toISOString();
-      const target = data.buildings.find((b) => b.id === buildingId);
-      setData((prev) => ({
-        ...prev,
-        buildings: prev.buildings.map((b) =>
-          b.id === buildingId
-            ? {
-                ...b,
-                planStatus: "active",
-                planExpiresAt: expiresIso,
-              }
-            : b
-        ),
-      }));
-      syncWorkspaceAction(
+      const planExpiresAt = monthsFromNow(months);
+      return changePlan(
         "admin_update_building_plan",
         {
           buildingId,
           planStatus: "active",
-          trialEndsAt: target?.trialEndsAt ?? new Date().toISOString(),
-          planExpiresAt: expiresIso,
+          trialEndsAt:
+            data.buildings.find((b) => b.id === buildingId)?.trialEndsAt ?? new Date().toISOString(),
+          ...(months === 1200 ? { planExpiresAt } : { months }),
         },
-        handleSyncError
+        { buildingId, building: { planStatus: "active", planExpiresAt } }
       );
-      showToast(t.common.saved);
     },
-    [data.buildings, handleSyncError, showToast, t.common.saved]
+    [changePlan, data.buildings]
   );
 
   const adminApproveRequest = useCallback(
     (requestId: string) => {
       const target = data.subscriptionRequests.find((r) => r.id === requestId);
-      if (!target) {
-        syncWorkspaceAction(
-          "update_subscription_request",
-          { requestId, status: "approved" },
-          handleSyncError
-        );
-        showToast(t.common.saved);
-        return;
-      }
-      const months = PLANS[target.plan].months;
-      const expires = new Date();
-      expires.setMonth(expires.getMonth() + months);
-      const expiresIso = expires.toISOString();
-      const targetBuilding = data.buildings.find(
-        (b) => b.id === target.buildingId
-      );
-
-      setData((prev) => ({
-        ...prev,
-        subscriptionRequests: prev.subscriptionRequests.map((r) =>
-          r.id === requestId ? { ...r, status: "approved" } : r
-        ),
-        buildings: prev.buildings.map((b) =>
-          b.id === target.buildingId
-            ? { ...b, planStatus: "active", planExpiresAt: expiresIso }
-            : b
-        ),
-      }));
-      syncWorkspaceAction(
+      return changePlan(
         "update_subscription_request",
         { requestId, status: "approved" },
-        handleSyncError
+        target
+          ? {
+              buildingId: target.buildingId,
+              building: {
+                planStatus: "active",
+                planExpiresAt: monthsFromNow(PLANS[target.plan].months),
+              },
+            }
+          : {}
       );
-      syncWorkspaceAction(
-        "admin_update_building_plan",
-        {
-          buildingId: target.buildingId,
-          planStatus: "active",
-          trialEndsAt: targetBuilding?.trialEndsAt ?? new Date().toISOString(),
-          planExpiresAt: expiresIso,
-        },
-        handleSyncError
-      );
-      showToast(t.common.saved);
     },
-    [data.buildings, data.subscriptionRequests, handleSyncError, showToast, t.common.saved]
+    [changePlan, data.subscriptionRequests]
   );
 
   const adminRejectRequest = useCallback(
-    (requestId: string) => {
-      setData((prev) => ({
-        ...prev,
-        subscriptionRequests: prev.subscriptionRequests.map((r) =>
-          r.id === requestId ? { ...r, status: "rejected" } : r
-        ),
-      }));
-      syncWorkspaceAction(
-        "update_subscription_request",
-        { requestId, status: "rejected" },
-        handleSyncError
-      );
-      showToast(t.common.saved);
-    },
-    [handleSyncError, showToast, t.common.saved]
+    (requestId: string) =>
+      changePlan("update_subscription_request", { requestId, status: "rejected" }, {}),
+    [changePlan]
   );
 
   const adminSetBuildingExpired = useCallback(
     (buildingId: string) => {
       const pastIso = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
-      setData((prev) => ({
-        ...prev,
-        buildings: prev.buildings.map((b) =>
-          b.id === buildingId
-            ? {
-                ...b,
-                planStatus: "expired",
-                trialEndsAt: pastIso,
-                planExpiresAt: pastIso,
-              }
-            : b
-        ),
-      }));
-      syncWorkspaceAction(
+      const building = {
+        planStatus: "expired" as const,
+        trialEndsAt: pastIso,
+        planExpiresAt: pastIso,
+      };
+      return changePlan(
         "admin_update_building_plan",
-        {
-          buildingId,
-          planStatus: "expired",
-          trialEndsAt: pastIso,
-          planExpiresAt: pastIso,
-        },
-        handleSyncError
+        { buildingId, ...building },
+        { buildingId, building }
       );
-      showToast(t.common.saved);
     },
-    [handleSyncError, showToast, t.common.saved]
+    [changePlan]
   );
 
   const adminRestoreBuildingTrial = useCallback(
     (buildingId: string) => {
-      const futureIso = new Date(
-        Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000
-      ).toISOString();
-      setData((prev) => ({
-        ...prev,
-        buildings: prev.buildings.map((b) =>
-          b.id === buildingId
-            ? {
-                ...b,
-                planStatus: "trial",
-                trialEndsAt: futureIso,
-                planExpiresAt: null,
-              }
-            : b
-        ),
-      }));
-      syncWorkspaceAction(
+      const building = {
+        planStatus: "trial" as const,
+        trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+        planExpiresAt: null,
+      };
+      return changePlan(
         "admin_update_building_plan",
-        {
-          buildingId,
-          planStatus: "trial",
-          trialEndsAt: futureIso,
-          planExpiresAt: null,
-        },
-        handleSyncError
+        { buildingId, ...building },
+        { buildingId, building }
       );
-      showToast(t.common.saved);
     },
-    [handleSyncError, showToast, t.common.saved]
+    [changePlan]
   );
 
   const inviteMember = useCallback(
@@ -1743,14 +1741,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           a.id === announcementId ? { ...a, pinned: !a.pinned } : a
         ),
       }));
-      syncWorkspaceAction(
-        "toggle_announcement_pin",
-        { announcementId },
-        handleSyncError
-      );
+      sync("toggle_announcement_pin", { announcementId });
       showToast(t.common.saved);
     },
-    [guardWritable, handleSyncError, showToast, t.common.saved]
+    [guardWritable, sync, showToast, t.common.saved]
   );
 
   const deleteAnnouncement = useCallback(
@@ -1763,17 +1757,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           (a) => a.id !== announcementId
         ),
       }));
-      syncWorkspaceAction(
-        "delete_announcement",
-        { announcementId },
-        handleSyncError
-      );
+      sync("delete_announcement", { announcementId });
       if (target) {
         appendAuditEntry(target.buildingId, "delete_announcement", target.title);
       }
       showToast(t.common.saved);
     },
-    [appendAuditEntry, data.announcements, guardWritable, handleSyncError, showToast, t.common.saved]
+    [appendAuditEntry, data.announcements, guardWritable, sync, showToast, t.common.saved]
   );
 
   const createTicket = useCallback(
@@ -1904,22 +1894,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         tickets: (prev.tickets ?? []).filter((tkt) => tkt.id !== ticketId),
       }));
-      syncWorkspaceAction("delete_ticket", { ticketId }, handleSyncError);
+      sync("delete_ticket", { ticketId });
       if (target) {
         appendAuditEntry(target.buildingId, "delete_ticket", target.title);
       }
       showToast(t.common.saved);
     },
-    [appendAuditEntry, data.tickets, guardWritable, handleSyncError, showToast, t.common.saved]
+    [appendAuditEntry, data.tickets, guardWritable, sync, showToast, t.common.saved]
   );
 
   const resetDemoData = useCallback(() => {
-    const fresh = resetDemoAppData();
-    setData(fresh);
+    if (cloudConnected) return;
+    setData(resetDemoAppData());
     setSelectedMonthKey(getCurrentMonthKey());
-    syncWorkspaceAction("reset_demo", {}, handleSyncError);
     showToast(t.common.saved);
-  }, [handleSyncError, showToast, t.common.saved]);
+  }, [cloudConnected, showToast, t.common.saved]);
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -1935,8 +1924,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       accessGrant,
       data,
       t,
-      locale: data.locale,
-      theme: data.theme,
+      locale,
+      theme,
       whatsappLang: data.whatsappLang,
       activeTab,
       selectedMonthKey,
@@ -2006,6 +1995,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ownedBuildingsCount,
       accessGrant,
       data,
+      locale,
+      theme,
       t,
       activeTab,
       selectedMonthKey,

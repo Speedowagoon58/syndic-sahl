@@ -10,9 +10,11 @@ import {
 } from "@/lib/auth-server";
 import { normalizeBillingCycle } from "@/lib/calculations";
 import { ensureNeonSchema, getSql } from "@/lib/neon";
+import { photoLink } from "@/lib/photo-links";
 import { checkRateLimit, getClientIp, timingSafeStringEqual } from "@/lib/security";
 
 async function buildSafePortalResponse(
+  origin: string,
   sql: NeonQueryFunction<false, false>,
   building: Record<string, unknown>,
   viewer?: UserMembershipMatch | null,
@@ -20,6 +22,9 @@ async function buildSafePortalResponse(
 ) {
   const buildingId = String(building.id);
   const showNames = Boolean(building.show_names_publicly);
+  // Residents see who paid what, but a note the syndic wrote for one apartment stays with it.
+  const seesNotes = (apartmentId: string) =>
+    viewer?.role === "syndic" || viewer?.role === "assistant" || viewer?.apartmentId === apartmentId;
   const viewerEmailSet = new Set(viewerEmails.map((e) => e.trim().toLowerCase()));
 
   const [aRows, pRows, eRows, annRows, tktRows] = await Promise.all([
@@ -35,7 +40,8 @@ async function buildSafePortalResponse(
       where building_id = ${buildingId}
     `,
     sql`
-      select id, building_id, category, amount, expense_date, description, receipt_photo_url, created_at
+      select id, building_id, category, amount, expense_date, description, created_at,
+             coalesce(receipt_photo_url, '') <> '' as has_photo
       from syndic_expenses
       where building_id = ${buildingId}
       order by expense_date desc, created_at desc
@@ -49,7 +55,8 @@ async function buildSafePortalResponse(
     `,
     sql`
       select id, building_id, apartment_id, unit_label, reporter_name, reporter_email,
-             title, description, category, status, photo_url, admin_note, created_at, updated_at
+             title, description, category, status, admin_note, created_at, updated_at,
+             coalesce(photo_url, '') <> '' as has_photo
       from syndic_tickets
       where building_id = ${buildingId}
       order by created_at desc
@@ -78,7 +85,7 @@ async function buildSafePortalResponse(
     amount: Number(p.amount),
     method: String(p.method),
     receiptNumber: String(p.receipt_number),
-    note: String(p.note ?? ""),
+    note: seesNotes(String(p.apartment_id)) ? String(p.note ?? "") : "",
     paidAt: new Date(String(p.paid_at)).toISOString(),
   }));
 
@@ -89,7 +96,7 @@ async function buildSafePortalResponse(
     amount: Number(e.amount),
     expenseDate: String(e.expense_date),
     description: String(e.description),
-    receiptPhotoUrl: e.receipt_photo_url ? String(e.receipt_photo_url) : null,
+    receiptPhotoUrl: e.has_photo ? photoLink(origin, "expense", String(e.id)) : null,
     createdAt: new Date(String(e.created_at)).toISOString(),
   }));
 
@@ -118,7 +125,7 @@ async function buildSafePortalResponse(
       description: String(tkt.description ?? ""),
       category: String(tkt.category ?? "autre"),
       status: String(tkt.status ?? "open"),
-      photoUrl: tkt.photo_url ? String(tkt.photo_url) : null,
+      photoUrl: tkt.has_photo ? photoLink(origin, "ticket", String(tkt.id)) : null,
       adminNote: String(tkt.admin_note ?? ""),
       createdAt: new Date(String(tkt.created_at)).toISOString(),
       updatedAt: new Date(String(tkt.updated_at)).toISOString(),
@@ -159,7 +166,7 @@ async function buildSafePortalResponse(
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
@@ -220,6 +227,7 @@ export async function GET(
       }
 
       return buildSafePortalResponse(
+        new URL(request.url).origin,
         sql,
         building as Record<string, unknown>,
         membership,
@@ -239,7 +247,7 @@ export async function GET(
       });
     }
 
-    return buildSafePortalResponse(sql, building as Record<string, unknown>);
+    return buildSafePortalResponse(new URL(request.url).origin, sql, building as Record<string, unknown>);
   } catch (error) {
     console.error("[api/public GET]", error);
     return NextResponse.json(
@@ -326,6 +334,7 @@ export async function POST(
       }
 
       return buildSafePortalResponse(
+        new URL(request.url).origin,
         sql,
         building as Record<string, unknown>,
         membership,
@@ -349,7 +358,7 @@ export async function POST(
       );
     }
 
-    return buildSafePortalResponse(sql, building as Record<string, unknown>);
+    return buildSafePortalResponse(new URL(request.url).origin, sql, building as Record<string, unknown>);
   } catch (error) {
     console.error("[api/public POST]", error);
     return NextResponse.json(
