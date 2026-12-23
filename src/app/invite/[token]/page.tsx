@@ -2,11 +2,11 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { CenteredPage } from "@/components/Brand";
 import { useParams, useRouter } from "next/navigation";
-import { Building2, CheckCircle2, Lock, Moon, ShieldAlert, Sun } from "lucide-react";
+import { CheckCircle2, Lock } from "lucide-react";
 import { UserButton, useUser } from "@clerk/nextjs";
 import { useApp } from "@/context/AppContext";
-import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useAuthEnabled } from "@/components/AuthAvailability";
 import type { MemberRole, MemberStatus } from "@/lib/types";
 
@@ -73,7 +73,7 @@ function ClerkInviteAcceptor({
 
   if (!isLoaded) {
     return (
-      <p className="mt-5 text-center text-xs text-zinc-400">{t.common.loading}</p>
+      <p className="mt-6 text-sm text-muted">{t.common.loading}</p>
     );
   }
 
@@ -83,13 +83,13 @@ function ClerkInviteAcceptor({
       <div className="mt-5 space-y-2.5">
         <Link
           href={`/sign-in?redirect_url=${redirectParam}`}
-          className="flex w-full items-center justify-center rounded-lg bg-zinc-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+          className="btn btn-primary w-full"
         >
           {t.common.signInBtn}
         </Link>
         <Link
           href={`/sign-up?redirect_url=${redirectParam}`}
-          className="flex w-full items-center justify-center rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          className="btn btn-secondary w-full"
         >
           {t.common.signUpBtn}
         </Link>
@@ -99,19 +99,19 @@ function ClerkInviteAcceptor({
 
   if (state === "mismatch" && mismatchInfo) {
     return (
-      <div className="mt-5 space-y-3 rounded-lg border border-amber-200 bg-amber-50/70 p-4 text-xs dark:border-amber-900/60 dark:bg-amber-950/40">
-        <p className="font-semibold text-amber-900 dark:text-amber-300">
+      <div className="mt-5 space-y-3 rounded-lg border border-warn/25 bg-warn-soft p-4 text-sm">
+        <p className="font-semibold text-warn">
           {isAr
             ? "البريد الإلكتروني المتصل غير مطابق للدعوة"
             : locale === "en" ? "Your email address does not match the invitation" : "Adresse e-mail différente de l'invitation"}
         </p>
-        <p className="text-amber-800 dark:text-amber-200/90">
+        <p className="text-warn">
           {isAr
             ? `الدعوة مخصصة لـ ${mismatchInfo.expectedEmail} بينما أنت متصل بـ ${mismatchInfo.currentEmail}. غيّر الحساب للدخول.`
             : locale === "en" ? `This invitation is for ${mismatchInfo.expectedEmail}, but you’re signed in as ${mismatchInfo.currentEmail}. Switch accounts below.` : `Cette invitation est réservée à ${mismatchInfo.expectedEmail}, mais vous êtes connecté avec ${mismatchInfo.currentEmail}. Changez de compte ci-dessous.`}
         </p>
         <div className="flex items-center justify-between pt-1">
-          <span className="truncate font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
+          <span className="truncate tabular-nums text-xs text-body">
             {user?.primaryEmailAddress?.emailAddress}
           </span>
           <UserButton />
@@ -122,7 +122,7 @@ function ClerkInviteAcceptor({
 
   if (state === "accepted") {
     return (
-      <div className="mt-5 flex items-center justify-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+      <div className="mt-5 flex items-center justify-center gap-2 text-sm font-medium text-good">
         <CheckCircle2 className="h-4 w-4" />
         <span>{isAr ? "تم تفعيل الولوج، جاري التوجيه..." : locale === "en" ? "Access activated. Redirecting…" : "Accès activé, redirection..."}</span>
       </div>
@@ -131,7 +131,7 @@ function ClerkInviteAcceptor({
 
   if (state === "error") {
     return (
-      <p className="mt-5 text-center text-xs text-red-600 dark:text-red-400">
+      <p className="mt-5 text-center text-sm text-bad">
         {isAr
           ? "تعذر قبول الدعوة. تأكد من صلاحية الرابط."
           : locale === "en" ? "Could not accept this invitation." : "Impossible d'accepter cette invitation."}
@@ -140,7 +140,7 @@ function ClerkInviteAcceptor({
   }
 
   return (
-    <p className="mt-5 text-center text-xs text-zinc-500 dark:text-zinc-400">
+    <p className="mt-6 text-sm text-muted">
       {isAr ? "جاري تفعيل الدعوة..." : locale === "en" ? "Activating your access…" : "Activation de votre accès..."}
     </p>
   );
@@ -150,7 +150,7 @@ export default function AcceptInvitePage() {
   const params = useParams<{ token: string }>();
   const token = typeof params?.token === "string" ? params.token : "";
   const authEnabled = useAuthEnabled();
-  const { locale, theme, toggleTheme, t } = useApp();
+  const { locale, t } = useApp();
   const isAr = locale === "ar";
 
   const [loading, setLoading] = useState(true);
@@ -191,48 +191,15 @@ export default function AcceptInvitePage() {
   }, [token]);
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-[#F6F6F4] p-4 text-zinc-950 dark:bg-[#09090B] dark:text-zinc-100">
-      <header className="mx-auto flex w-full max-w-4xl items-center justify-between py-2">
-        <Link
-          href="/landing"
-          className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100"
-        >
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-xs font-bold text-white dark:bg-zinc-100 dark:text-zinc-950">
-            S
-          </span>
-          <span>SyndicSahl</span>
-        </Link>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? t.header.lightMode : t.header.darkMode}
-            className="rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-          >
-            {theme === "dark" ? (
-              <Sun className="h-3.5 w-3.5" />
-            ) : (
-              <Moon className="h-3.5 w-3.5" />
-            )}
-          </button>
-
-          <LanguageSwitcher />
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-md py-8">
-        <div className="rounded-xl border border-zinc-200/90 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-[#111113]">
+    <CenteredPage brandHref="/landing">
+        <div className="ss-animate-fade-up">
           {loading ? (
-            <p className="py-6 text-center text-xs text-zinc-400">
+            <p className="text-muted">
               {t.common.loading}
             </p>
           ) : errorKind !== "none" || !meta ? (
-            <div className="text-center">
-              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-red-50 text-red-600 dark:bg-red-950/60 dark:text-red-400">
-                <ShieldAlert className="h-5 w-5" />
-              </div>
-              <h1 className="mt-4 text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+            <div>
+              <h1 className="page-title">
                 {errorKind === "revoked"
                   ? isAr
                     ? "تم إلغاء هذه الدعوة"
@@ -241,46 +208,43 @@ export default function AcceptInvitePage() {
                   ? "رابط الدعوة غير صالح"
                   : locale === "en" ? "Invitation not found" : "Invitation introuvable"}
               </h1>
-              <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="mt-2 leading-relaxed text-body">
                 {isAr
                   ? "اطلب من السانديك أو مساعده إرسال دعوة جديدة."
                   : locale === "en" ? "Ask your building manager or their assistant for a new invitation link." : "Demandez au syndic ou à son adjoint un nouveau lien d'invitation."}
               </p>
               <Link
                 href="/"
-                className="mt-5 inline-flex rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+                className="btn btn-primary mt-6"
               >
                 {t.portal.backHome}
               </Link>
             </div>
           ) : (
             <div>
-              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
-                <Building2 className="h-4 w-4" />
-              </div>
-              <h1 className="mt-4 text-center text-base font-semibold text-zinc-950 dark:text-zinc-100">
+              <h1 className="page-title">
                 {meta.buildingName}
               </h1>
               {meta.city && (
-                <p className="mt-0.5 text-center text-xs text-zinc-400">
+                <p className="mt-1 text-muted">
                   {meta.city}
                 </p>
               )}
 
-              <div className="mt-4 space-y-2 rounded-lg border border-zinc-200/80 bg-zinc-50 p-3.5 text-xs dark:border-zinc-800 dark:bg-zinc-950">
+              <div className="mt-6 space-y-2.5 border-y border-line py-4 text-sm">
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-500 dark:text-zinc-400">
+                  <span className="text-muted">
                     {t.settings.inviteRoleLabel}
                   </span>
-                  <span className="rounded bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-950">
+                  <span className="tag">
                     {t.header.roleBadge[meta.role]}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-500 dark:text-zinc-400">
+                  <span className="text-muted">
                     {isAr ? "البريد المدعو" : locale === "en" ? "Invited account" : "Compte invité"}
                   </span>
-                  <span className="font-mono text-zinc-800 dark:text-zinc-200">
+                  <span className="tabular-nums text-ink">
                     {meta.maskedEmail}
                   </span>
                 </div>
@@ -289,8 +253,8 @@ export default function AcceptInvitePage() {
               {authEnabled ? (
                 <ClerkInviteAcceptor token={token} meta={meta} />
               ) : (
-                <div className="mt-5 flex items-center justify-center gap-2 text-xs text-zinc-500">
-                  <Lock className="h-3.5 w-3.5" />
+                <div className="mt-6 flex items-center gap-2 text-sm text-muted">
+                  <Lock className="h-4 w-4" />
                   <span>
                     {isAr
                       ? "تفعيل الحساب متاح على النسخة السحابية."
@@ -301,8 +265,6 @@ export default function AcceptInvitePage() {
             </div>
           )}
         </div>
-      </main>
-      <div />
-    </div>
+      </CenteredPage>
   );
 }

@@ -15,12 +15,12 @@ export function ComplexField({ value, change }: { value: string; change: (name: 
   const labels = copy[locale];
   const names = new Set(data.buildings.map(b => b.complexName).filter(Boolean));
   return (
-    <label className="block text-xs font-medium">
+    <label className="block text-sm font-medium text-body">
       {labels[0]}
       <input list={id} maxLength={100} value={value} onChange={e => change(e.target.value)}
-        className="mt-1.5 block w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950" />
+        className="field mt-1.5" />
       <datalist id={id}>{Array.from(names, name => <option key={name} value={name} />)}</datalist>
-      <span className="mt-1 block font-normal text-zinc-600 dark:text-zinc-400">{labels[1]}</span>
+      <span className="mt-1 block font-normal text-muted">{labels[1]}</span>
     </label>
   );
 }
@@ -38,34 +38,34 @@ export function ComplexOverview() {
   const cells = (values: number[]) => values.map((v, i) =>
     <td key={i} className="p-2 text-end tabular-nums">{format.format(v)}</td>);
   return (
-    <details className="mb-4 rounded-xl border border-zinc-200 bg-white p-3 text-sm dark:border-zinc-800 dark:bg-zinc-900">
+    <details className="card mb-8 px-4 py-3 text-sm">
       <summary className="cursor-pointer font-semibold break-words">
         {labels[0]} · <bdi>{activeBuilding.complexName}</bdi> ({rows.length})
       </summary>
       <div ref={report}>
       <h2 className="hidden">{activeBuilding.complexName} · {selectedMonthKey} · MAD</h2>
       <div className="overflow-x-auto">
-        <table className="mt-3 w-full whitespace-nowrap text-xs">
+        <table className="mt-3 w-full whitespace-nowrap text-sm">
           <caption className="text-start"><bdi>{selectedMonthKey} · MAD</bdi></caption>
           <thead><tr>{labels.slice(2, 9).map(label =>
-            <th key={label} className="p-2 text-end first:text-start">{label}</th>)}</tr></thead>
+            <th key={label} className="p-2 text-end font-normal text-muted first:text-start">{label}</th>)}</tr></thead>
           <tbody>{rows.map(row => (
-            <tr key={row.id} className="border-t border-zinc-200 dark:border-zinc-700">
+            <tr key={row.id} className="border-t border-line">
               <th scope="row" className="p-2 text-start">
                 <button type="button" aria-current={row.id === activeBuilding.id}
-                  className="underline underline-offset-4 aria-current:text-emerald-600"
+                  className="underline underline-offset-4 aria-current:text-good"
                   onClick={() => setActiveBuildingId(row.id)}>{row.name}</button>
               </th>
               {cells(row.values)}
             </tr>
           ))}</tbody>
-          <tfoot className="border-t font-bold"><tr><th className="p-2 text-start">{labels[9]}</th>{cells(totals)}</tr></tfoot>
+          <tfoot className="border-t border-line-strong font-semibold"><tr><th className="p-2 text-start">{labels[9]}</th>{cells(totals)}</tr></tfoot>
         </table>
       </div>
       {[true,false].map(shared => {
         const list = expenses.filter(e => e.id.startsWith("cx-") === shared);
         if (!list.length) return null;
-        return <details key={String(shared)} className="mt-3 text-xs">
+        return <details key={String(shared)} className="mt-3 text-sm">
           <summary className="cursor-pointer font-semibold">
             {labels[shared ? 10 : 11]} · {format.format(list.reduce((sum,e) => sum + e.amount, 0))} MAD
           </summary>
@@ -80,7 +80,7 @@ export function ComplexOverview() {
         </details>;
       })}
       </div>
-      <button type="button" className="mt-3 text-xs font-semibold underline" onClick={() => {
+      <button type="button" className="btn btn-sm btn-secondary mt-3" onClick={() => {
         const frame = document.createElement("iframe");
         frame.style.cssText = "position:fixed;width:1px;height:1px;bottom:0;border:0";
         document.body.append(frame);

@@ -14,7 +14,7 @@ const copy = {
     removeConfirm: "إخراج هذه العمارة من المجمع؟ ستحتفظ بكل بياناتها وتصبح عمارة مستقلة.",
     ungroupConfirm: (n: number) => `فك المجمع؟ ستحتفظ عماراتك (${n}) بكل بياناتها وتصبح مستقلة.` },
 };
-const button = "inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-900";
+const button = "btn btn-secondary";
 
 /** Take the active building out of its complex, or split the whole complex into standalone buildings. */
 export function ComplexMembership({ onCleared }: { onCleared: () => void }) {
@@ -25,21 +25,19 @@ export function ComplexMembership({ onCleared }: { onCleared: () => void }) {
   const members = data.buildings.filter(b => complexKey(b.complexName) === key && b.ownedByMe !== false);
   const clear = (ids: string[]) => { ids.forEach(id => updateBuildingSettings(id, { complexName: "" })); onCleared(); };
   return (
-    <div className="rounded-xl border border-zinc-200/90 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
-      <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-600 dark:text-zinc-400">
-        <Blocks className="h-3.5 w-3.5" />{l.title}
-      </h3>
-      <p className="mt-2 text-sm">{l.inComplex} <strong>{activeBuilding.complexName}</strong></p>
+    <section>
+      <h2 className="section-title">{l.title}</h2>
+      <p className="mt-1 text-sm text-body">{l.inComplex} <strong>{activeBuilding.complexName}</strong></p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={button} onClick={() => window.confirm(l.removeConfirm) && clear([activeBuilding.id])}>
-          <Unlink className="h-3.5 w-3.5" />{l.remove}
+          <Unlink />{l.remove}
         </button>
         {members.length > 1 && (
           <button type="button" className={button} onClick={() => window.confirm(l.ungroupConfirm(members.length)) && clear(members.map(b => b.id))}>
-            <Blocks className="h-3.5 w-3.5" />{l.ungroup}
+            <Blocks />{l.ungroup}
           </button>
         )}
       </div>
-    </div>
+    </section>
   );
 }

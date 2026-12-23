@@ -61,11 +61,11 @@ export function UnitFeeField({ apt }: { apt: Apartment }) {
             if (e.key === "Enter") apply();
             if (e.key === "Escape") reset();
           }}
-          className="w-full rounded-md border border-zinc-200/80 bg-white px-2.5 py-1 tabular-nums text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+          className="field tabular-nums"
         />
       </div>
       {changed && asksMonth && (
-        <div className="order-last flex flex-wrap items-center gap-2 rounded-md border border-zinc-200/80 bg-zinc-50 px-3 py-2 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 sm:col-span-12">
+        <div className="order-last flex flex-wrap items-center gap-2 col-span-2 rounded-xl bg-subtle px-3 py-2 text-sm text-body sm:col-span-12">
           <label className="flex flex-wrap items-center gap-2">
             <span className="font-medium">
               {t.settings.feeFrom.replace("{fee}", formatMAD(newFee, locale))}
@@ -73,7 +73,7 @@ export function UnitFeeField({ apt }: { apt: Apartment }) {
             <select
               value={from}
               onChange={(e) => setChosenMonth(e.target.value)}
-              className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+              className="field !w-auto"
             >
               {months.map((m) => (
                 <option key={m} value={m}>
@@ -85,18 +85,18 @@ export function UnitFeeField({ apt }: { apt: Apartment }) {
           <button
             type="button"
             onClick={apply}
-            className="rounded-md bg-zinc-900 px-3 py-1 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+            className="btn btn-sm btn-primary"
           >
             {t.settings.feeApply}
           </button>
           <button
             type="button"
             onClick={reset}
-            className="rounded-md px-2 py-1 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+            className="btn btn-sm btn-ghost"
           >
             {t.payments.cancel}
           </button>
-          <span className="w-full text-[11px] text-zinc-500 dark:text-zinc-400">
+          <span className="w-full text-xs text-muted">
             {t.settings.feeFromHint}
           </span>
         </div>

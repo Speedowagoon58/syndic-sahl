@@ -1,21 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Cairo, Plus_Jakarta_Sans } from "next/font/google";
+import { Geist, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { AppProvider } from "@/context/AppContext";
 import { AuthProvider } from "@/components/AuthProvider";
 import { SitePreloader } from "@/components/SitePreloader";
 import { APP_NAME, APP_TAGLINE_FR, STORAGE_KEY } from "@/lib/config";
 import "./globals.css";
 
-const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+const latin = Geist({
+  variable: "--font-latin",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
 });
 
-const cairo = Cairo({
-  variable: "--font-cairo",
-  subsets: ["arabic", "latin"],
-  weight: ["400", "600", "700"],
+const arabic = IBM_Plex_Sans_Arabic({
+  variable: "--font-arabic",
+  subsets: ["arabic"],
+  weight: ["400", "500", "600"],
 });
 
 const APP_BASE_URL =
@@ -57,8 +56,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F6F6F4" },
-    { media: "(prefers-color-scheme: dark)", color: "#09090B" },
+    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
+    { media: "(prefers-color-scheme: dark)", color: "#0C0C0D" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -69,21 +68,22 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const themeInitScript = `try{var r=localStorage.getItem(${JSON.stringify(
+  // Runs before the first paint, so dark mode and Arabic never flash the wrong way.
+  const themeInitScript = `try{var g=function(k){return localStorage.getItem(k)},k=${JSON.stringify(
     STORAGE_KEY
-  )});if(r){var d=JSON.parse(r);var h=document.documentElement;if(d&&d.theme==="dark"){h.classList.add("dark");}}var h=document.documentElement;var l=localStorage.getItem(${JSON.stringify(STORAGE_KEY + ":locale")});l=l||(d&&d.locale);if(l==="ar"||l==="en"){h.dir=l==="ar"?"rtl":"ltr";h.lang=l;}}catch(e){}`;
+  )},d=JSON.parse(g(k+":preferences")||g(k)||"{}")||{},h=document.documentElement,l=g(k+":locale")||d.locale;if(d.theme==="dark")h.classList.add("dark");if(l==="ar"||l==="en"){h.dir=l==="ar"?"rtl":"ltr";h.lang=l;}}catch(e){}`;
 
   return (
     <html
       lang="fr"
       dir="ltr"
       suppressHydrationWarning
-      className={`${jakarta.variable} ${cairo.variable} h-full antialiased`}
+      className={`${latin.variable} ${arabic.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="min-h-full bg-[#F6F6F4] text-zinc-950 dark:bg-[#09090B] dark:text-zinc-100 flex flex-col transition-colors">
+      <body className="flex min-h-full flex-col bg-canvas text-ink">
         <AppProvider>
           <AuthProvider>
             <SitePreloader />

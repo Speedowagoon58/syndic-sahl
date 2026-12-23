@@ -2,18 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Image from "next/image";
-import {
-  AlertTriangle,
-  Camera,
-  Eye,
-  Megaphone,
-  MessageCircle,
-  Pin,
-  Plus,
-  Trash2,
-  Wrench,
-  X,
-} from "lucide-react";
+import { Camera, Eye, MessageCircle, Pin, Plus, Trash2, Wrench, X } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { formatDateShort } from "@/lib/calculations";
 import { readChosenPhoto } from "@/lib/image";
@@ -39,24 +28,24 @@ const TICKET_CATEGORIES: TicketCategory[] = [
 function getAnnouncementBadgeClass(cat: AnnouncementCategory): string {
   switch (cat) {
     case "urgence":
-      return "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900/60";
+      return "tag-bad";
     case "ag":
-      return "bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-950 dark:border-zinc-100";
+      return "!bg-ink !text-on-ink";
     case "travaux":
-      return "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900/60";
+      return "tag-warn";
     default:
-      return "bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700";
+      return "";
   }
 }
 
 function getTicketStatusClass(status: TicketStatus): string {
   switch (status) {
     case "resolved":
-      return "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-900/60";
+      return "tag-good";
     case "in_progress":
-      return "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900/60";
+      return "tag-warn";
     default:
-      return "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-400 dark:border-red-900/60";
+      return "tag-bad";
   }
 }
 
@@ -84,14 +73,14 @@ function TicketManageCard({
   };
 
   return (
-    <div className="space-y-3 p-5">
+    <div className="space-y-4 py-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
           {ticket.photoUrl ? (
             <button
               type="button"
               onClick={() => onOpenLightbox(ticket.photoUrl!, ticket.title)}
-              className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100 dark:border-zinc-700"
+              className="size-11 shrink-0 cursor-pointer overflow-hidden rounded-[10px] bg-subtle hover:opacity-75"
             >
               <Image
                 src={ticket.photoUrl}
@@ -103,7 +92,7 @@ function TicketManageCard({
               />
             </button>
           ) : (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+            <div className="grid size-11 shrink-0 place-items-center rounded-[10px] bg-subtle text-muted">
               <Wrench className="h-4 w-4" />
             </div>
           )}
@@ -111,31 +100,31 @@ function TicketManageCard({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <span
-                className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getTicketStatusClass(
+                className={`tag ${getTicketStatusClass(
                   ticket.status
                 )}`}
               >
                 {t.community.ticketStatuses[ticket.status]}
               </span>
-              <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+              <span className="tag">
                 {t.community.ticketCategories[ticket.category]}
               </span>
               {ticket.unitLabel && (
-                <span className="rounded-md border border-zinc-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
+                <span className="tag">
                   {ticket.unitLabel}
                 </span>
               )}
             </div>
-            <h3 className="mt-1.5 text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+            <h3 className="mt-1.5 text-sm font-semibold text-ink">
               {ticket.title}
             </h3>
             {ticket.description && (
-              <p className="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+              <p className="mt-1 text-sm leading-relaxed text-body">
                 {ticket.description}
               </p>
             )}
-            <p className="mt-1.5 text-[11px] text-zinc-400 dark:text-zinc-500">
-              {ticket.reporterName || "Syndic"}
+            <p className="mt-1.5 text-xs text-muted">
+              <bdi>{ticket.reporterName || "Syndic"}</bdi>
               {ticket.reporterEmail ? ` (${ticket.reporterEmail})` : ""} •{" "}
               <span className="tabular-nums">
                 {formatDateShort(ticket.createdAt, locale)}
@@ -149,9 +138,9 @@ function TicketManageCard({
             <button
               type="button"
               onClick={() => onOpenLightbox(ticket.photoUrl!, ticket.title)}
-              className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+              className="btn btn-sm btn-secondary"
             >
-              <Eye className="h-3 w-3 text-zinc-400" />
+              <Eye />
               <span>{t.expenses.viewPhoto}</span>
             </button>
           )}
@@ -162,23 +151,23 @@ function TicketManageCard({
                 deleteTicket(ticket.id);
               }
             }}
-            className="rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-red-950/60 dark:hover:text-red-400"
+            className="btn btn-sm btn-icon btn-danger"
             title={t.expenses.deleteExpense}
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 />
           </button>
         </div>
       </div>
 
       <form
         onSubmit={handleSave}
-        className="grid grid-cols-1 gap-2 rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-2.5 dark:border-zinc-800 dark:bg-zinc-950 sm:grid-cols-12"
+        className="grid grid-cols-1 gap-2 rounded-lg border border-line bg-subtle p-2.5 sm:grid-cols-12"
       >
         <select
           aria-label={t.payments.colStatus}
           value={status}
           onChange={(e) => setStatus(e.target.value as TicketStatus)}
-          className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 sm:col-span-3"
+          className="field sm:col-span-3"
         >
           <option value="open">{t.community.ticketStatuses.open}</option>
           <option value="in_progress">{t.community.ticketStatuses.in_progress}</option>
@@ -189,12 +178,12 @@ function TicketManageCard({
           value={adminNote}
           onChange={(e) => setAdminNote(e.target.value)}
           placeholder={t.community.adminNotePlaceholder}
-          className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 sm:col-span-7"
+          className="field sm:col-span-7"
         />
         <button
           type="submit"
           disabled={busy || !isDirty}
-          className="rounded-md bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200 sm:col-span-2"
+          className="btn btn-sm btn-primary sm:col-span-2"
         >
           {t.community.saveStatusBtn}
         </button>
@@ -309,31 +298,28 @@ export function CommunityTab() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
+        <h1 className="page-title">
           {t.community.title}
         </h1>
-        <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+        <p className="page-hint">
           {t.community.subtitle}
         </p>
       </div>
 
       {/* Section 1: Announcements */}
-      <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
-          <div className="flex items-center gap-2">
-            <Megaphone className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
-            <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+      <section>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-4">
+          <h2 className="section-title">
               {t.community.announcementsHeading} ({buildingAnnouncements.length})
             </h2>
-          </div>
           <button
             type="button"
             onClick={() => setShowAnnForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+            className="btn btn-sm btn-primary"
           >
-            {showAnnForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+            {showAnnForm ? <X /> : <Plus />}
             <span>{showAnnForm ? t.common.close : t.community.newAnnouncementBtn}</span>
           </button>
         </div>
@@ -341,30 +327,32 @@ export function CommunityTab() {
         {showAnnForm && (
           <form
             onSubmit={handleCreateAnnouncement}
-            className="ss-animate-tab border-b border-zinc-100 bg-zinc-50/70 p-5 space-y-3 dark:border-zinc-800 dark:bg-zinc-950"
+            className="ss-animate-tab space-y-4 border-b border-line py-5"
           >
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
               <div className="sm:col-span-8">
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="comm-field-1" className="field-label">
                   {t.community.announcementTitleLabel} *
                 </label>
                 <input
+                  id="comm-field-1"
                   type="text"
                   required
                   value={annTitle}
                   onChange={(e) => setAnnTitle(e.target.value)}
                   placeholder={t.community.announcementTitlePlaceholder}
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+                  className="field"
                 />
               </div>
               <div className="sm:col-span-4">
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="comm-field-2" className="field-label">
                   {t.community.announcementCategoryLabel}
                 </label>
                 <select
+                  id="comm-field-2"
                   value={annCategory}
                   onChange={(e) => setAnnCategory(e.target.value as AnnouncementCategory)}
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                  className="field"
                 >
                   {ANN_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -376,33 +364,34 @@ export function CommunityTab() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <label htmlFor="comm-field-3" className="field-label">
                 {t.community.announcementBodyLabel} *
               </label>
               <textarea
+                id="comm-field-3"
                 rows={3}
                 required
                 value={annBody}
                 onChange={(e) => setAnnBody(e.target.value)}
                 placeholder={t.community.announcementBodyPlaceholder}
-                className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+                className="field"
               />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <label className="inline-flex items-center gap-2 text-sm font-medium text-body">
                 <input
                   type="checkbox"
                   checked={annPinned}
                   onChange={(e) => setAnnPinned(e.target.checked)}
-                  className="h-4 w-4 rounded border-zinc-300 text-zinc-900"
+                  className="h-4 w-4 rounded-md border-line-strong text-ink"
                 />
                 <span>{t.community.pinLabel}</span>
               </label>
               <button
                 type="submit"
                 disabled={annBusy}
-                className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                className="btn btn-primary"
               >
                 {t.community.publishBtn}
               </button>
@@ -411,41 +400,41 @@ export function CommunityTab() {
         )}
 
         {buildingAnnouncements.length === 0 ? (
-          <p className="p-6 text-center text-xs text-zinc-400 dark:text-zinc-500">
+          <p className="py-8 text-center text-sm text-muted">
             {t.community.noAnnouncements}
           </p>
         ) : (
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          <div className="divide-y divide-line">
             {buildingAnnouncements.map((ann) => {
               const waText = `[${activeBuilding.name}] ${ann.title}\n\n${ann.body}`;
               return (
                 <div
                   key={ann.id}
-                  className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between"
+                  className="flex flex-col gap-4 py-5 sm:flex-row sm:items-start sm:justify-between"
                 >
                   <div className="min-w-0 space-y-1.5 sm:flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {ann.pinned && (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                          <Pin className="h-2.5 w-2.5" />
+                        <span className="tag">
+                          <Pin className="size-3" />
                           <span>{t.community.pinnedBadge}</span>
                         </span>
                       )}
                       <span
-                        className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getAnnouncementBadgeClass(
+                        className={`tag ${getAnnouncementBadgeClass(
                           ann.category
                         )}`}
                       >
                         {t.community.categories[ann.category]}
                       </span>
-                      <span className="tabular-nums text-[11px] text-zinc-400 dark:text-zinc-500">
+                      <span className="tabular-nums text-xs text-muted">
                         {formatDateShort(ann.createdAt, locale)}
                       </span>
                     </div>
-                    <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+                    <h3 className="font-medium text-ink">
                       {ann.title}
                     </h3>
-                    <p className="whitespace-pre-line text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                    <p className="whitespace-pre-line text-sm leading-relaxed text-body">
                       {ann.body}
                     </p>
                   </div>
@@ -455,22 +444,20 @@ export function CommunityTab() {
                       href={buildWhatsAppUrl(null, waText)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                      className="btn btn-sm btn-secondary"
                     >
-                      <MessageCircle className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                      <MessageCircle />
                       <span>{t.community.shareWaBtn}</span>
                     </a>
                     <button
                       type="button"
                       onClick={() => toggleAnnouncementPin(ann.id)}
-                      className={`rounded-md border px-2 py-1 text-[11px] font-medium ${
-                        ann.pinned
-                          ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-                          : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                      }`}
+                      aria-pressed={ann.pinned}
+                      aria-label={t.community.pinLabel}
+                      className="btn btn-sm btn-icon btn-ghost aria-pressed:bg-subtle aria-pressed:text-ink"
                       title={t.community.pinLabel}
                     >
-                      <Pin className="h-3.5 w-3.5" />
+                      <Pin />
                     </button>
                     <button
                       type="button"
@@ -479,9 +466,9 @@ export function CommunityTab() {
                           deleteAnnouncement(ann.id);
                         }
                       }}
-                      className="rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-red-950/60 dark:hover:text-red-400"
+                      className="btn btn-sm btn-icon btn-danger"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 />
                     </button>
                   </div>
                 </div>
@@ -489,30 +476,23 @@ export function CommunityTab() {
             })}
           </div>
         )}
-      </div>
+      </section>
 
       {/* Section 2: Maintenance Tickets */}
-      <div className="ss-animate-fade-up ss-delay-1 overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
-            <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+      <section>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-4">
+          <h2 className="section-title">
               {t.community.ticketsHeading} ({buildingTickets.length})
             </h2>
-          </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-zinc-200/90 bg-zinc-100/80 p-0.5 text-xs dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="seg">
               {(["all", "open", "in_progress", "resolved"] as const).map((f) => (
                 <button
                   key={f}
                   type="button"
                   onClick={() => setTicketFilter(f)}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                    ticketFilter === f
-                      ? "bg-white text-zinc-950 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
-                      : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400"
-                  }`}
+                  aria-pressed={ticketFilter === f}
                 >
                   {f === "all" && `${t.community.filterAll} (${ticketCounts.all})`}
                   {f === "open" && `${t.community.filterOpen} (${ticketCounts.open})`}
@@ -527,9 +507,9 @@ export function CommunityTab() {
             <button
               type="button"
               onClick={() => setShowTicketForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+              className="btn btn-sm btn-primary"
             >
-              {showTicketForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+              {showTicketForm ? <X /> : <Plus />}
               <span>{showTicketForm ? t.common.close : t.community.newTicketBtn}</span>
             </button>
           </div>
@@ -538,30 +518,32 @@ export function CommunityTab() {
         {showTicketForm && (
           <form
             onSubmit={handleCreateTicket}
-            className="ss-animate-tab border-b border-zinc-100 bg-zinc-50/70 p-5 space-y-3 dark:border-zinc-800 dark:bg-zinc-950"
+            className="ss-animate-tab space-y-4 border-b border-line py-5"
           >
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
               <div className="sm:col-span-5">
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="comm-field-4" className="field-label">
                   {t.community.ticketTitleLabel} *
                 </label>
                 <input
+                  id="comm-field-4"
                   type="text"
                   required
                   value={tktTitle}
                   onChange={(e) => setTktTitle(e.target.value)}
                   placeholder={t.portal.issueTitlePlaceholder}
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                  className="field"
                 />
               </div>
               <div className="sm:col-span-4">
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="comm-field-5" className="field-label">
                   {t.community.ticketCategoryLabel}
                 </label>
                 <select
+                  id="comm-field-5"
                   value={tktCategory}
                   onChange={(e) => setTktCategory(e.target.value as TicketCategory)}
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                  className="field"
                 >
                   {TICKET_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -571,13 +553,14 @@ export function CommunityTab() {
                 </select>
               </div>
               <div className="sm:col-span-3">
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="comm-field-6" className="field-label">
                   {t.community.ticketUnitLabel}
                 </label>
                 <select
+                  id="comm-field-6"
                   value={tktUnit}
                   onChange={(e) => setTktUnit(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                  className="field"
                 >
                   <option value="">{t.settings.inviteNoUnitOption}</option>
                   {buildingApartments.map((apt) => (
@@ -590,22 +573,23 @@ export function CommunityTab() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <label htmlFor="comm-field-7" className="field-label">
                 {t.community.ticketDescLabel}
               </label>
               <textarea
+                id="comm-field-7"
                 rows={2}
                 value={tktDesc}
                 onChange={(e) => setTktDesc(e.target.value)}
                 placeholder={t.portal.issueDescPlaceholder}
-                className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                className="field"
               />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
-                  <Camera className="h-3.5 w-3.5 text-zinc-400" />
+                <label className="btn btn-sm btn-secondary cursor-pointer">
+                  <Camera />
                   <span>{t.community.ticketPhotoLabel}</span>
                   <input
                     type="file"
@@ -618,7 +602,7 @@ export function CommunityTab() {
                   <button
                     type="button"
                     onClick={() => setTktPhoto(null)}
-                    className="text-xs font-medium text-red-600 underline dark:text-red-400"
+                    className="text-sm font-medium text-bad underline"
                   >
                     {t.expenses.removePhoto}
                   </button>
@@ -628,7 +612,7 @@ export function CommunityTab() {
               <button
                 type="submit"
                 disabled={tktBusy}
-                className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                className="btn btn-primary"
               >
                 {t.community.ticketSubmitBtn}
               </button>
@@ -637,11 +621,11 @@ export function CommunityTab() {
         )}
 
         {filteredTickets.length === 0 ? (
-          <p className="p-8 text-center text-xs text-zinc-400 dark:text-zinc-500">
+          <p className="py-8 text-center text-sm text-muted">
             {t.community.noTickets}
           </p>
         ) : (
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          <div className="divide-y divide-line">
             {filteredTickets.map((ticket) => (
               <TicketManageCard
                 key={`${ticket.id}-${ticket.updatedAt}`}
@@ -651,7 +635,7 @@ export function CommunityTab() {
             ))}
           </div>
         )}
-      </div>
+      </section>
 
       <ReceiptLightbox
         imageUrl={lightbox?.url ?? null}

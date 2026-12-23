@@ -1,13 +1,12 @@
 "use client";
 import { useState } from "react";
-import { Check, Copy, KeyRound, MessageCircle, RefreshCw, UserCheck, X } from "lucide-react";
+import { Check, Copy, MessageCircle, RefreshCw, UserCheck, X } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { formatJoinCode } from "@/lib/join-code";
 import { joinCopy } from "@/lib/join-copy";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 
-const button =
-  "inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-900";
+const button = "btn btn-secondary";
 
 /** Building join code + link for residents, and the requests waiting for approval. */
 export function JoinCodeCard() {
@@ -38,29 +37,27 @@ export function JoinCodeCard() {
   };
 
   return (
-    <div className="rounded-xl border border-zinc-200/90 bg-white p-5 dark:border-zinc-800 dark:bg-[#111113]">
-      <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-600 dark:text-zinc-400">
-        <KeyRound className="h-3.5 w-3.5" />{c.adminCardTitle}
-      </h3>
-      <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">{c.adminCardBody}</p>
+    <section>
+      <h2 className="section-title">{c.adminCardTitle}</h2>
+      <p className="mt-1 max-w-2xl text-sm text-muted">{c.adminCardBody}</p>
 
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
-          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{c.codeLabel}</p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-2xl bg-subtle p-4">
+          <p className="text-xs text-muted">{c.codeLabel}</p>
           <div className="mt-1 flex items-center justify-between gap-2">
-            <span dir="ltr" className="font-mono text-lg font-semibold tracking-widest">{pretty}</span>
+            <span dir="ltr" className="tabular-nums text-xl font-semibold tracking-wider">{pretty}</span>
             <button type="button" className={button} onClick={() => copy("code")} aria-label={c.copy}>
-              {copied === "code" ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied === "code" ? <Check /> : <Copy />}
               {copied === "code" ? c.copied : c.copy}
             </button>
           </div>
         </div>
-        <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
-          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{c.linkLabel}</p>
+        <div className="rounded-2xl bg-subtle p-4">
+          <p className="text-xs text-muted">{c.linkLabel}</p>
           <div className="mt-1 flex items-center justify-between gap-2">
-            <span dir="ltr" className="truncate font-mono text-xs">{link.replace(/^https?:\/\//, "")}</span>
+            <span dir="ltr" className="truncate tabular-nums text-sm">{link.replace(/^https?:\/\//, "")}</span>
             <button type="button" className={button} onClick={() => copy("link")} aria-label={c.copy}>
-              {copied === "link" ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied === "link" ? <Check /> : <Copy />}
               {copied === "link" ? c.copied : c.copy}
             </button>
           </div>
@@ -72,35 +69,35 @@ export function JoinCodeCard() {
           href={buildWhatsAppUrl(null, c.shareMessage(activeBuilding.name, pretty, link))}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-700"
+          className="btn btn-primary"
         >
-          <MessageCircle className="h-3.5 w-3.5" />{c.shareWhatsApp}
+          <MessageCircle />{c.shareWhatsApp}
         </a>
         {activeBuildingRole === "syndic" && (
           <button type="button" className={button} onClick={rotate} disabled={busy === "rotate"}>
-            <RefreshCw className="h-3.5 w-3.5" />{c.newCode}
+            <RefreshCw />{c.newCode}
           </button>
         )}
       </div>
 
-      <div className="mt-5 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-        <h4 className="text-xs font-semibold">{c.requestsTitle}{requests.length > 0 ? ` (${requests.length})` : ""}</h4>
+      <div className="mt-6">
+        <h3 className="font-medium">{c.requestsTitle}{requests.length > 0 ? ` (${requests.length})` : ""}</h3>
         {requests.length === 0 ? (
-          <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">{c.noRequests}</p>
+          <p className="mt-1.5 text-sm text-muted">{c.noRequests}</p>
         ) : (
           <ul className="mt-2 space-y-2">
             {requests.map((m) => {
               const apt = aptChoice[m.id] ?? m.apartmentId ?? "";
               return (
-                <li key={m.id} className="rounded-lg border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-900/60 dark:bg-amber-950/30">
+                <li key={m.id} className="rounded-2xl bg-warn-soft p-4">
                   <p className="text-sm font-medium">{m.displayName || m.email}</p>
-                  <p dir="ltr" className="truncate text-start font-mono text-[11px] text-zinc-500">{m.email}</p>
+                  <p dir="ltr" className="truncate text-start tabular-nums text-xs text-muted">{m.email}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <select
                       value={apt}
                       onChange={(e) => setAptChoice((prev) => ({ ...prev, [m.id]: e.target.value }))}
                       aria-label={c.pickApartment}
-                      className="min-h-10 rounded-lg border border-zinc-200 bg-white px-2 text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                      className="field !w-auto"
                     >
                       <option value="">{c.unitNotChosen}</option>
                       {buildingApartments.map((a) => (
@@ -111,9 +108,9 @@ export function JoinCodeCard() {
                       type="button"
                       disabled={busy === m.id}
                       onClick={async () => { setBusy(m.id); await approveMember(m.id, apt || null); setBusy(null); }}
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-950"
+                      className="btn btn-primary"
                     >
-                      <UserCheck className="h-3.5 w-3.5" />{c.approve}
+                      <UserCheck />{c.approve}
                     </button>
                     <button
                       type="button"
@@ -121,7 +118,7 @@ export function JoinCodeCard() {
                       onClick={async () => { if (!window.confirm(c.declineConfirm)) return; setBusy(m.id); await revokeMember(m.id); setBusy(null); }}
                       className={button}
                     >
-                      <X className="h-3.5 w-3.5" />{c.decline}
+                      <X />{c.decline}
                     </button>
                   </div>
                 </li>
@@ -130,6 +127,6 @@ export function JoinCodeCard() {
           </ul>
         )}
       </div>
-    </div>
+    </section>
   );
 }

@@ -8,21 +8,18 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
-  Eye,
   FileText,
   Lock,
-  Megaphone,
-  Moon,
   Pin,
   Plus,
   Receipt,
   ShieldCheck,
-  Sun,
   Wrench,
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { PageHeader } from "@/components/Brand";
+import { Stat, Stats } from "@/components/Stat";
 import { AuthControls } from "@/components/AuthControls";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { APP_NAME, APP_NAME_AR, SAMPLE_PORTAL_SLUG } from "@/lib/config";
@@ -77,32 +74,35 @@ const PORTAL_TICKET_CATEGORIES: TicketCategory[] = [
 function getAnnouncementBadgeClass(cat: AnnouncementCategory): string {
   switch (cat) {
     case "urgence":
-      return "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900/60";
+      return "tag-bad";
     case "ag":
-      return "bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-950 dark:border-zinc-100";
+      return "bg-ink text-on-ink border-ink";
     case "travaux":
-      return "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900/60";
+      return "tag-warn";
     default:
-      return "bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700";
+      return "bg-subtle text-body border-line";
   }
 }
 
 function getTicketStatusClass(status: TicketStatus): string {
   switch (status) {
     case "resolved":
-      return "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-900/60";
+      return "tag-good";
     case "in_progress":
-      return "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900/60";
+      return "tag-warn";
     default:
-      return "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-400 dark:border-red-900/60";
+      return "tag-bad";
   }
 }
+
+const SHOW_ALL = { fr: "Tout afficher", ar: "عرض الكل", en: "Show all" };
 
 export default function PublicResidentPortalPage() {
   const params = useParams<{ slug: string }>();
   const slug = typeof params?.slug === "string" ? params.slug : "";
 
-  const { hydrated, data: workspace, locale, theme, toggleTheme, t, createTicket } =
+  const [allReceipts, setAllReceipts] = useState(false);
+  const { hydrated, data: workspace, locale, t, createTicket } =
     useApp();
   // The public sample linked from the landing page: made-up data, nothing is fetched or saved.
   const isSample = slug === SAMPLE_PORTAL_SLUG;
@@ -379,13 +379,13 @@ export default function PublicResidentPortalPage() {
 
   if (loadFailed) {
     return (
-      <main className="grid min-h-screen place-items-center bg-[#F6F6F4] p-6 text-center dark:bg-[#09090B]">
-        <div role="alert" className="max-w-md rounded-xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-[#111113]">
-          <p className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">{t.portal.loadFailed}</p>
+      <main className="grid min-h-screen place-items-center bg-canvas p-6 text-center">
+        <div role="alert" className="card max-w-md p-8">
+          <p className="section-title">{t.portal.loadFailed}</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-5 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
+            className="btn btn-primary mt-5"
           >
             {t.common.retryBtn}
           </button>
@@ -397,21 +397,21 @@ export default function PublicResidentPortalPage() {
   if (cloudMode === "cloud" && cloudAuthGate) {
     const redirectParam = encodeURIComponent(`/r/${slug}`);
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F6F6F4] p-4 dark:bg-[#09090B]">
-        <div className="ss-animate-fade-up w-full max-w-md rounded-xl border border-zinc-200 bg-white p-6 text-center shadow-xs dark:border-zinc-800 dark:bg-[#111113]">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-4">
+        <div className="card ss-animate-fade-up w-full max-w-md p-6 text-center">
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-subtle text-ink">
             <Lock className="h-4 w-4" />
           </div>
-          <p className="mt-3 text-xs font-medium text-zinc-400">
+          <p className="mt-3 text-sm font-medium text-muted">
             {cloudAuthGate.buildingName}
             {cloudAuthGate.city ? ` • ${cloudAuthGate.city}` : ""}
           </p>
-          <h1 className="mt-1 text-base font-semibold text-zinc-950 dark:text-zinc-100">
+          <h1 className="mt-1 text-base font-semibold text-ink">
             {cloudAuthGate.kind === "auth_required"
               ? t.portal.privateLockTitle
               : t.portal.accessDeniedTitle}
           </h1>
-          <p className="mt-2 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+          <p className="mt-2 text-sm leading-relaxed text-muted">
             {cloudAuthGate.kind === "auth_required"
               ? t.portal.privateLockDesc
               : t.portal.accessDeniedDesc}
@@ -421,13 +421,13 @@ export default function PublicResidentPortalPage() {
             <div className="mt-5 space-y-2">
               <Link
                 href={`/sign-in?redirect_url=${redirectParam}`}
-                className="flex w-full items-center justify-center rounded-lg bg-zinc-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                className="btn btn-primary w-full"
               >
                 {t.portal.privateLockBtn}
               </Link>
               <Link
                 href={`/sign-up?redirect_url=${redirectParam}`}
-                className="flex w-full items-center justify-center rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                className="btn btn-secondary w-full"
               >
                 {t.common.signUpBtn}
               </Link>
@@ -435,14 +435,14 @@ export default function PublicResidentPortalPage() {
           ) : (
             <div className="mt-5 flex flex-col items-center gap-3">
               {cloudAuthGate.userEmail && (
-                <p className="font-mono text-[11px] text-zinc-400">
+                <p className="tabular-nums text-xs text-muted">
                   {cloudAuthGate.userEmail}
                 </p>
               )}
               <AuthControls variant="header" />
               <Link
                 href="/"
-                className="text-xs font-medium text-zinc-700 underline hover:text-zinc-950 dark:text-zinc-300"
+                className="text-sm font-medium text-body underline hover:text-ink"
               >
                 {t.portal.backHome}
               </Link>
@@ -460,15 +460,15 @@ export default function PublicResidentPortalPage() {
     };
 
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F6F6F4] p-4 dark:bg-[#09090B]">
-        <div className="ss-animate-fade-up w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-[#111113]">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-4">
+        <div className="card ss-animate-fade-up w-full max-w-sm p-6">
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-subtle text-ink">
             <Lock className="h-4 w-4" />
           </div>
-          <h1 className="mt-4 text-center text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+          <h1 className="mt-4 text-center text-sm font-semibold text-ink">
             {cloudPinRequired.buildingName}
           </h1>
-          <p className="mt-1 text-center text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="mt-1 text-center text-sm text-muted">
             {t.portal.pinDesc}
           </p>
 
@@ -481,16 +481,16 @@ export default function PublicResidentPortalPage() {
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
               placeholder={t.portal.pinPlaceholder}
-              className="w-full rounded-lg border border-zinc-200 px-4 py-2 text-center font-mono text-base tracking-widest focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className="field"
             />
             {pinError && (
-              <p className="text-center text-xs font-medium text-red-600 dark:text-red-400">
+              <p className="text-center text-sm font-medium text-bad">
                 {t.portal.pinError}
               </p>
             )}
             <button
               type="submit"
-              className="w-full rounded-lg bg-zinc-900 py-2 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
+              className="btn btn-primary w-full"
             >
               {t.portal.unlockBtn}
             </button>
@@ -502,17 +502,17 @@ export default function PublicResidentPortalPage() {
 
   if (cloudNotFound || !building || !summary) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F6F6F4] p-6 text-center dark:bg-[#09090B]">
-        <div className="max-w-md rounded-xl border border-zinc-200 bg-white p-8 shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
-          <h1 className="text-base font-semibold text-zinc-950 dark:text-zinc-100">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-6 text-center">
+        <div className="card max-w-md p-8">
+          <h1 className="text-base font-semibold text-ink">
             {t.portal.notFoundTitle}
           </h1>
-          <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="mt-1.5 text-sm text-muted">
             {t.portal.notFoundDesc}
           </p>
           <Link
             href="/"
-            className="mt-5 inline-flex rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
+            className="btn btn-primary mt-5"
           >
             {t.portal.backHome}
           </Link>
@@ -535,15 +535,15 @@ export default function PublicResidentPortalPage() {
     };
 
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F6F6F4] p-4 dark:bg-[#09090B]">
-        <div className="ss-animate-fade-up w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-[#111113]">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-4">
+        <div className="card ss-animate-fade-up w-full max-w-sm p-6">
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-subtle text-ink">
             <Lock className="h-4 w-4" />
           </div>
-          <h1 className="mt-4 text-center text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+          <h1 className="mt-4 text-center text-sm font-semibold text-ink">
             {building.name}
           </h1>
-          <p className="mt-1 text-center text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="mt-1 text-center text-sm text-muted">
             {t.portal.pinDesc}
           </p>
 
@@ -556,16 +556,16 @@ export default function PublicResidentPortalPage() {
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
               placeholder={t.portal.pinPlaceholder}
-              className="w-full rounded-lg border border-zinc-200 px-4 py-2 text-center font-mono text-base tracking-widest focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className="field"
             />
             {pinError && (
-              <p className="text-center text-xs font-medium text-red-600 dark:text-red-400">
+              <p className="text-center text-sm font-medium text-bad">
                 {t.portal.pinError}
               </p>
             )}
             <button
               type="submit"
-              className="w-full rounded-lg bg-zinc-900 py-2 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
+              className="btn btn-primary w-full"
             >
               {t.portal.unlockBtn}
             </button>
@@ -664,136 +664,49 @@ export default function PublicResidentPortalPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F6F4] pb-12 text-zinc-950 dark:bg-[#09090B] dark:text-zinc-100">
+    <div className="min-h-screen bg-canvas pb-12 text-ink">
       {isSample && (
-        <p className="bg-amber-100 px-4 py-2 text-center text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <p className="bg-warn-soft px-4 py-2 text-center text-sm font-medium text-warn">
           {t.portal.sampleNotice}
         </p>
       )}
-      <header className="border-b border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-[#111113]">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-900 text-xs font-bold text-white dark:bg-zinc-100 dark:text-zinc-950">
-              S
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
-                  {building.name}
-                </h1>
-                <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
-                  {t.portal.badge}
-                </span>
-              </div>
-              <p className="text-xs text-zinc-400">{building.city}</p>
-            </div>
-          </div>
+      <PageHeader auth width="max-w-4xl">
+        {(cloudMode !== "cloud" ||
+          cloudData?.viewerRole === "syndic" ||
+          cloudData?.viewerRole === "assistant") && (
+          <Link href="/" className="btn btn-sm btn-ghost max-sm:hidden">
+            {t.portal.manageBtn}
+          </Link>
+        )}
+      </PageHeader>
 
-          <div className="flex items-center gap-2">
-            {(cloudMode !== "cloud" ||
-              cloudData?.viewerRole === "syndic" ||
-              cloudData?.viewerRole === "assistant") && (
-              <Link
-                href="/"
-                className="inline-flex items-center rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-              >
-                {t.portal.manageBtn}
-              </Link>
-            )}
-            <AuthControls variant="header" />
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === "dark" ? t.header.lightMode : t.header.darkMode}
-              title={theme === "dark" ? t.header.lightMode : t.header.darkMode}
-              className="rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-            >
-              {theme === "dark" ? (
-                <Sun className="h-3.5 w-3.5" />
-              ) : (
-                <Moon className="h-3.5 w-3.5" />
-              )}
-            </button>
-
-            <LanguageSwitcher />
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-4xl space-y-6 px-4 pt-6 sm:px-6">
-        <div className="grid grid-cols-1 divide-y divide-zinc-200/80 overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-2xs dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#111113] sm:grid-cols-3 sm:divide-y-0 sm:divide-x">
-          <div className="p-5">
-            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400">
-              {t.kpi.treasuryBalance}
-            </span>
-            <p className="mt-2 tabular-nums text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
-              {formatMAD(summary.currentBalance, locale)}
-            </p>
-            <p className="mt-1 tabular-nums text-xs text-zinc-400">
-              {t.kpi.openingShort} : {formatMAD(summary.openingBalance, locale)}
-            </p>
-          </div>
-
-          <div className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400">
-                {t.kpi.collectedMonth}
-              </span>
-              <span className="tabular-nums text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                {collectionPct}%
-              </span>
-            </div>
-            <p className="mt-2 tabular-nums text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
-              {formatMAD(summary.monthCollected, locale)}
-            </p>
-            <div className="mt-2 flex items-center gap-2">
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-                <div
-                  className="h-full rounded-full bg-emerald-600"
-                  style={{ width: `${collectionPct}%` }}
-                />
-              </div>
-              <span className="tabular-nums text-[11px] text-zinc-400">
-                {summary.paidCount}/{summary.totalActiveUnits}
-              </span>
-            </div>
-          </div>
-
-          <div className="p-5">
-            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400">
-              {t.expenses.totalAllTime}
-            </span>
-            <p className="mt-2 tabular-nums text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
-              {formatMAD(summary.totalExpensesAllTime, locale)}
-            </p>
-            <p className="mt-1 text-xs text-zinc-400">
-              {expenses.length} {t.report.countUnit}
-            </p>
-          </div>
+      <main className="mx-auto max-w-4xl space-y-10 px-4 pt-4 sm:px-6 sm:pt-8">
+        <div>
+          <h1 className="page-title">{building.name}</h1>
+          <p className="page-hint">{building.city}</p>
         </div>
 
         {/* Personal Receipts & History Card (Invited linked unit) */}
         {viewerUnit ? (
-          <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
+          <section>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
-                  <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+                  <h2 className="section-title">
                     {t.portal.myReceiptsTitle}
                   </h2>
-                  <span className="rounded bg-zinc-900 px-2 py-0.5 text-[10px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950">
+                  <span className="tag">
                     {viewerUnit.unitLabel}
                   </span>
                 </div>
-                <p className="mt-0.5 text-xs text-zinc-400">{t.portal.myReceiptsDesc}</p>
+                <p className="mt-0.5 text-sm text-muted">{t.portal.myReceiptsDesc}</p>
               </div>
               {viewerArrears && (
                 <span
-                  className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${
+                  className={`tag ${
                     viewerArrears.unpaidMonths.length === 0
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/60 dark:text-emerald-400"
-                      : "border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-400"
+                      ? "tag-good"
+                      : "tag-bad"
                   }`}
                 >
                   {viewerArrears.unpaidMonths.length === 0
@@ -807,7 +720,7 @@ export default function PublicResidentPortalPage() {
             </div>
 
             {viewerArrears && viewerArrears.unpaidMonths.length > 0 && (
-              <p className="border-b border-zinc-100 px-5 py-3 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
+              <p className="border-b border-line py-3 text-sm text-body">
                 <span className="font-semibold">{t.payments.stillOwed} :</span>{" "}
                 {viewerArrears.unpaidMonths
                   .map((m) => formatOwedMonth(m, viewerArrears.partialMonths, locale))
@@ -816,129 +729,160 @@ export default function PublicResidentPortalPage() {
             )}
 
             {viewerPayments.length === 0 ? (
-              <p className="p-6 text-center text-xs text-zinc-400">
+              <p className="py-8 text-center text-sm text-muted">
                 {t.portal.myReceiptsEmpty}
               </p>
             ) : (
-              <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                {viewerPayments.map((p) => (
+              <div className="divide-y divide-line">
+                {(allReceipts ? viewerPayments : viewerPayments.slice(0, 3)).map((p) => (
                   <div
                     key={p.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs hover:bg-zinc-50/70 dark:hover:bg-zinc-900/50"
+                    className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-zinc-950 dark:text-zinc-100">
+                        <span className="font-semibold text-ink">
                           {formatMonthLabel(p.monthKey, locale)}
                         </span>
-                        <span className="font-mono text-[11px] text-zinc-400">
+                        <span className="tabular-nums text-xs text-muted">
                           #{p.receiptNumber}
                         </span>
-                        <span className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+                        <span className="tag">
                           {t.payments.methods[p.method]}
                         </span>
                       </div>
                       {p.note && (
-                        <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                        <p className="mt-0.5 text-xs text-muted">
                           {p.note}
                         </p>
                       )}
                     </div>
 
                     <div className="flex items-center gap-3">
-                      <span className="tabular-nums text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      <span className="tabular-nums text-sm font-semibold text-ink">
                         {formatMAD(p.amount, locale)}
                       </span>
                       <Link
                         href={`/receipt/${p.id}?from=portal`}
-                        className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                        className="btn btn-sm btn-secondary"
                       >
-                        <FileText className="h-3 w-3 text-zinc-400" />
+                        <FileText />
                         <span>{t.portal.viewReceiptPdf}</span>
                       </Link>
                     </div>
                   </div>
                 ))}
+                {!allReceipts && viewerPayments.length > 3 && (
+                  <button type="button" onClick={() => setAllReceipts(true)} className="btn btn-ghost w-full">
+                    {SHOW_ALL[locale]} ({viewerPayments.length})
+                  </button>
+                )}
               </div>
             )}
-          </div>
+          </section>
         ) : cloudData?.viewerRole === "tenant" ? (
-          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-5 py-3.5 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-400">
+          <div className="notice">
             {t.portal.myReceiptsLinkHint}
           </div>
         ) : null}
 
+        <Stats columns="grid-cols-2 sm:grid-cols-3">
+          <div className="max-sm:col-span-2">
+            <Stat
+              label={t.kpi.treasuryBalance}
+              value={formatMAD(summary.currentBalance, locale)}
+              hint={`${t.kpi.openingShort} : ${formatMAD(summary.openingBalance, locale)}`}
+            />
+          </div>
+          <Stat
+            label={t.kpi.collectedMonth}
+            value={formatMAD(summary.monthCollected, locale)}
+            hint={
+              <span className="flex items-center gap-2">
+                <span className="h-1 min-w-6 flex-1 overflow-hidden rounded-full bg-subtle sm:max-w-28">
+                  <span className="block h-full rounded-full bg-good" style={{ width: `${collectionPct}%` }} />
+                </span>
+                {summary.paidCount}/{summary.totalActiveUnits}
+              </span>
+            }
+          />
+          <Stat
+            label={t.expenses.totalAllTime}
+            value={formatMAD(summary.totalExpensesAllTime, locale)}
+            hint={`${expenses.length} ${t.report.countUnit}`}
+          />
+        </Stats>
+
         {/* Building Announcements */}
         {announcements.length > 0 && (
-          <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
-            <div className="flex items-center gap-2 border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
-              <Megaphone className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
-              <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+          <section>
+            <div className="flex items-center gap-2 border-b border-line pb-3">
+              <h2 className="section-title">
                 {t.portal.announcementsTitle}
               </h2>
             </div>
-            <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            <div className="divide-y divide-line">
               {announcements.map((ann) => (
-                <div key={ann.id} className="space-y-1.5 px-5 py-4">
+                <div key={ann.id} className="space-y-1.5 py-4">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {ann.pinned && (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                        <Pin className="h-2.5 w-2.5" />
+                      <span className="tag">
+                        <Pin className="size-3" />
                         <span>{t.community.pinnedBadge}</span>
                       </span>
                     )}
                     <span
-                      className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getAnnouncementBadgeClass(
+                      className={`tag ${getAnnouncementBadgeClass(
                         ann.category
                       )}`}
                     >
                       {t.community.categories[ann.category]}
                     </span>
-                    <span className="tabular-nums text-[11px] text-zinc-400 dark:text-zinc-500">
+                    <span className="tabular-nums text-xs text-muted">
                       {formatDateShort(ann.createdAt, locale)}
                     </span>
                   </div>
-                  <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+                  <h3 className="font-medium text-ink">
                     {ann.title}
                   </h3>
-                  <p className="whitespace-pre-line text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-body">
                     {ann.body}
                   </p>
                 </div>
               ))}
             </div>
-          </div>
+          </section>
         )}
 
-        <div className="rounded-xl border border-zinc-200/90 bg-white p-5 shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
-            <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+        <section>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="section-title">
               {t.payments.title}
             </h2>
-            <div className="inline-flex items-center rounded-lg border border-zinc-200/90 bg-white p-0.5 dark:border-zinc-700 dark:bg-zinc-900">
+            <div className="inline-flex items-center">
               <button
                 type="button"
                 aria-label={locale === "ar" ? "الشهر السابق" : locale === "en" ? "Previous month" : "Mois précédent"}
                 onClick={() => setMonthKey(shiftMonthKey(monthKey, -1))}
-                className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                className="btn btn-sm btn-icon btn-ghost"
               >
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft className="rtl:rotate-180" />
               </button>
-              <span className="min-w-32 px-2 text-center text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+              <span className="min-w-32 text-center text-sm font-medium text-ink">
                 {formatMonthLabel(monthKey, locale)}
               </span>
               <button
                 type="button"
                 aria-label={locale === "ar" ? "الشهر التالي" : locale === "en" ? "Next month" : "Mois suivant"}
                 onClick={() => setMonthKey(shiftMonthKey(monthKey, 1))}
-                className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                className="btn btn-sm btn-icon btn-ghost"
               >
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="rtl:rotate-180" />
               </button>
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
+          <div className="mt-3 grid grid-cols-2 gap-x-6 border-t border-line sm:grid-cols-3 md:grid-cols-4">
             {apartments.map((apt) => {
               const balance = getMonthBalance(apt, payments, monthKey);
               const monthPayment = balance.payments.at(-1);
@@ -959,40 +903,36 @@ export default function PublicResidentPortalPage() {
               return (
                 <div
                   key={apt.id}
-                  className={`rounded-lg border p-3 ${
-                    isViewerUnit
-                      ? "border-zinc-900 bg-white ring-1 ring-zinc-900 dark:border-zinc-200 dark:bg-zinc-900 dark:ring-zinc-200"
-                      : "border-zinc-200/80 bg-zinc-50/40 dark:border-zinc-800 dark:bg-zinc-900/50"
-                  }`}
+                  className="border-b border-line py-3"
                 >
                   <div className="flex items-center justify-between gap-1.5">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      <span className="truncate text-sm font-semibold text-ink">
                         {apt.unitLabel}
                       </span>
                       {isViewerUnit && (
-                        <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[9px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-950">
+                        <span className="tag">
                           {t.portal.yourUnitBadge}
                         </span>
                       )}
                     </div>
                     <span
                       className={`h-2 w-2 shrink-0 rounded-full ${
-                        isPaid || nothingOwed ? "bg-emerald-600" : "bg-red-500"
+                        isPaid || nothingOwed ? "bg-good" : "bg-bad"
                       }`}
                     />
                   </div>
                   {building.showNamesPublicly && apt.residentName && (
-                    <p className="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400">
+                    <p className="mt-1 truncate text-sm text-muted">
                       {apt.residentName}
                     </p>
                   )}
                   <div className="mt-1 flex items-center justify-between gap-1">
                     <p
-                      className={`text-[11px] font-medium ${
+                      className={`text-xs font-medium ${
                         isPaid || nothingOwed
-                          ? "text-emerald-700 dark:text-emerald-400"
-                          : "text-red-600 dark:text-red-400"
+                          ? "text-good"
+                          : "text-bad"
                       }`}
                     >
                       {isPaid
@@ -1006,7 +946,7 @@ export default function PublicResidentPortalPage() {
                     {canViewReceipt && monthPayment && (
                       <Link
                         href={`/receipt/${monthPayment.id}?from=portal`}
-                        className="text-[10px] font-semibold text-zinc-700 underline hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-zinc-100"
+                        className="text-xs font-semibold text-body underline hover:text-ink"
                       >
                         {t.portal.viewReceiptPdf}
                       </Link>
@@ -1017,42 +957,38 @@ export default function PublicResidentPortalPage() {
             })}
           </div>
 
-          <p className="mt-4 flex items-center gap-1.5 text-[11px] text-zinc-400">
-            <ShieldCheck className="h-3.5 w-3.5 text-zinc-400" />
+          <p className="mt-4 flex items-center gap-1.5 text-xs text-muted">
+            <ShieldCheck className="size-4 shrink-0" />
             {t.portal.privacyNote}
           </p>
-        </div>
+        </section>
 
-        <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
-          <div className="border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
-            <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+        <section>
+          <div className="border-b border-line pb-3">
+            <h2 className="section-title">
               {t.portal.expensesFeed}
             </h2>
-            <p className="text-xs text-zinc-400">{t.portal.tapPhoto}</p>
+            <p className="text-sm text-muted">{t.portal.tapPhoto}</p>
           </div>
 
           {expenses.length === 0 ? (
-            <p className="p-8 text-center text-xs text-zinc-400">
+            <p className="py-8 text-center text-sm text-muted">
               {t.expenses.noExpenses}
             </p>
           ) : (
-            <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            <div className="divide-y divide-line">
               {expenses.map((exp) => (
                 <div
                   key={exp.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/50"
+                  className="flex items-center justify-between gap-3 py-3"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     {exp.receiptPhotoUrl ? (
                       <button
                         type="button"
-                        onClick={() =>
-                          setLightbox({
-                            url: exp.receiptPhotoUrl!,
-                            caption: exp.description,
-                          })
-                        }
-                        className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100 dark:border-zinc-700"
+                        aria-label={`${t.expenses.viewPhoto} — ${exp.description}`}
+                        onClick={() => setLightbox({ url: exp.receiptPhotoUrl!, caption: exp.description })}
+                        className="size-11 shrink-0 cursor-pointer overflow-hidden rounded-[10px] bg-subtle hover:opacity-75"
                       >
                         <Image
                           src={exp.receiptPhotoUrl}
@@ -1064,15 +1000,15 @@ export default function PublicResidentPortalPage() {
                         />
                       </button>
                     ) : (
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-400 dark:bg-zinc-800">
+                      <div className="grid size-11 shrink-0 place-items-center rounded-[10px] bg-subtle text-muted">
                         <Receipt className="h-4 w-4" />
                       </div>
                     )}
                     <div>
-                      <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                      <p className="text-sm font-medium text-ink">
                         {exp.description}
                       </p>
-                      <div className="mt-0.5 flex items-center gap-2 text-xs text-zinc-400">
+                      <div className="mt-0.5 flex items-center gap-2 text-sm text-muted">
                         <span>{t.expenses.categories[exp.category]}</span>
                         <span>•</span>
                         <span className="tabular-nums">
@@ -1083,50 +1019,34 @@ export default function PublicResidentPortalPage() {
                   </div>
 
                   <div className="flex items-center gap-2.5">
-                    <span className="tabular-nums text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                      -{formatMAD(exp.amount, locale)}
+                    <span className="text-sm font-medium whitespace-nowrap text-ink tabular-nums">
+                      {formatMAD(exp.amount, locale)}
                     </span>
-                    {exp.receiptPhotoUrl && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setLightbox({
-                            url: exp.receiptPhotoUrl!,
-                            caption: exp.description,
-                          })
-                        }
-                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                      >
-                        <Eye className="h-3 w-3 text-zinc-400" />
-                        <span>{t.expenses.viewPhoto}</span>
-                      </button>
-                    )}
                   </div>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </section>
 
         {/* Maintenance Reports & Issues */}
-        <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
+        <section>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
             <div>
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950 dark:text-zinc-100">
-                <Wrench className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+              <h2 className="section-title">
                 <span>{t.portal.ticketsTitle}</span>
               </h2>
-              <p className="text-xs text-zinc-400">{t.portal.ticketsDesc}</p>
+              <p className="text-sm text-muted">{t.portal.ticketsDesc}</p>
             </div>
             <button
               type="button"
               onClick={() => setShowIssueForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+              className="btn btn-sm btn-primary"
             >
               {showIssueForm ? (
-                <X className="h-3.5 w-3.5" />
+                <X />
               ) : (
-                <Plus className="h-3.5 w-3.5" />
+                <Plus />
               )}
               <span>{showIssueForm ? t.common.close : t.portal.reportIssueBtn}</span>
             </button>
@@ -1135,30 +1055,32 @@ export default function PublicResidentPortalPage() {
           {showIssueForm && (
             <form
               onSubmit={handleIssueSubmit}
-              className="border-b border-zinc-100 bg-zinc-50/70 p-5 space-y-3 dark:border-zinc-800 dark:bg-zinc-950"
+              className="space-y-4 border-b border-line py-5"
             >
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                 <div className="sm:col-span-6">
-                  <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="p-field-1" className="field-label">
                     {t.community.ticketTitleLabel} *
                   </label>
                   <input
+                    id="p-field-1"
                     type="text"
                     required
                     value={issueTitle}
                     onChange={(e) => setIssueTitle(e.target.value)}
                     placeholder={t.portal.issueTitlePlaceholder}
-                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                    className="field"
                   />
                 </div>
                 <div className="sm:col-span-3">
-                  <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="p-field-2" className="field-label">
                     {t.community.ticketCategoryLabel}
                   </label>
                   <select
+                    id="p-field-2"
                     value={issueCat}
                     onChange={(e) => setIssueCat(e.target.value as TicketCategory)}
-                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                    className="field"
                   >
                     {PORTAL_TICKET_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -1168,37 +1090,39 @@ export default function PublicResidentPortalPage() {
                   </select>
                 </div>
                 <div className="sm:col-span-3">
-                  <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="p-field-3" className="field-label">
                     {t.community.ticketUnitLabel}
                   </label>
                   <input
+                    id="p-field-3"
                     type="text"
                     value={viewerUnit ? viewerUnit.unitLabel : issueUnitLabel}
                     disabled={Boolean(viewerUnit)}
                     onChange={(e) => setIssueUnitLabel(e.target.value)}
                     placeholder="Apt..."
-                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 disabled:opacity-70 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                    className="field"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="p-field-4" className="field-label">
                   {t.community.ticketDescLabel}
                 </label>
                 <textarea
+                  id="p-field-4"
                   rows={2}
                   value={issueDesc}
                   onChange={(e) => setIssueDesc(e.target.value)}
                   placeholder={t.portal.issueDescPlaceholder}
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                  className="field"
                 />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
-                    <Camera className="h-3.5 w-3.5 text-zinc-400" />
+                  <label className="btn btn-sm btn-secondary cursor-pointer">
+                    <Camera />
                     <span>{t.portal.issuePhotoLabel}</span>
                     <input
                       type="file"
@@ -1211,7 +1135,7 @@ export default function PublicResidentPortalPage() {
                     <button
                       type="button"
                       onClick={() => setIssuePhoto(null)}
-                      className="text-xs font-medium text-red-600 underline dark:text-red-400"
+                      className="text-sm font-medium text-bad underline"
                     >
                       {t.expenses.removePhoto}
                     </button>
@@ -1221,7 +1145,7 @@ export default function PublicResidentPortalPage() {
                 <button
                   type="submit"
                   disabled={issueBusy}
-                  className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                  className="btn btn-primary"
                 >
                   {t.portal.issueSubmitBtn}
                 </button>
@@ -1230,15 +1154,15 @@ export default function PublicResidentPortalPage() {
           )}
 
           {tickets.length === 0 ? (
-            <p className="p-6 text-center text-xs text-zinc-400">
+            <p className="py-8 text-center text-sm text-muted">
               {t.portal.noTicketsYet}
             </p>
           ) : (
-            <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            <div className="divide-y divide-line">
               {tickets.map((tkt) => (
                 <div
                   key={tkt.id}
-                  className="flex flex-wrap items-start justify-between gap-3 px-5 py-4"
+                  className="flex flex-wrap items-start justify-between gap-3 py-4"
                 >
                   <div className="flex items-start gap-3 min-w-0 flex-1">
                     {tkt.photoUrl ? (
@@ -1247,7 +1171,7 @@ export default function PublicResidentPortalPage() {
                         onClick={() =>
                           setLightbox({ url: tkt.photoUrl!, caption: tkt.title })
                         }
-                        className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100 dark:border-zinc-700"
+                        className="size-11 shrink-0 cursor-pointer overflow-hidden rounded-[10px] bg-subtle hover:opacity-75"
                       >
                         <Image
                           src={tkt.photoUrl}
@@ -1259,71 +1183,71 @@ export default function PublicResidentPortalPage() {
                         />
                       </button>
                     ) : (
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-400 dark:bg-zinc-800">
+                      <div className="grid size-11 shrink-0 place-items-center rounded-[10px] bg-subtle text-muted">
                         <Wrench className="h-4 w-4" />
                       </div>
                     )}
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getTicketStatusClass(
+                          className={`tag ${getTicketStatusClass(
                             tkt.status
                           )}`}
                         >
                           {t.community.ticketStatuses[tkt.status]}
                         </span>
-                        <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+                        <span className="tag">
                           {t.community.ticketCategories[tkt.category]}
                         </span>
                         {tkt.unitLabel && (
-                          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                          <span className="text-xs font-medium text-muted">
                             • {tkt.unitLabel}
                           </span>
                         )}
                       </div>
-                      <h3 className="mt-1 text-sm font-medium text-zinc-950 dark:text-zinc-100">
+                      <h3 className="mt-1 text-sm font-medium text-ink">
                         {tkt.title}
                       </h3>
                       {tkt.description && (
-                        <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                        <p className="mt-0.5 text-sm text-muted">
                           {tkt.description}
                         </p>
                       )}
                       {tkt.adminNote && (
-                        <p className="mt-1.5 rounded-md border border-zinc-200/80 bg-zinc-50 px-2.5 py-1.5 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                        <p className="notice mt-2">
                           <span className="font-semibold">{t.portal.adminResponseLabel}:</span>{" "}
                           {tkt.adminNote}
                         </p>
                       )}
                     </div>
                   </div>
-                  <span className="tabular-nums text-[11px] text-zinc-400">
+                  <span className="tabular-nums text-xs text-muted">
                     {formatDateShort(tkt.createdAt, locale)}
                   </span>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </section>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200/90 bg-white px-5 py-4 text-xs dark:border-zinc-800 dark:bg-[#111113]">
-          <span className="text-zinc-500 dark:text-zinc-400">
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-sm">
+          <span className="text-muted">
             {t.portal.poweredBy}{" "}
-            <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+            <strong className="font-semibold text-ink">
               {locale === "ar" ? APP_NAME_AR : APP_NAME}
             </strong>
           </span>
           <Link
             href="/"
-            className="font-medium text-zinc-900 underline hover:text-zinc-600 dark:text-zinc-100 dark:hover:text-zinc-300"
+            className="font-medium text-ink underline hover:text-body"
           >
             {t.portal.tryFree} →
           </Link>
-        </div>
+        </footer>
       </main>
 
       {portalToast && (
-        <div className="fixed bottom-6 end-4 z-50 rounded-lg bg-zinc-900 px-4 py-2.5 text-xs font-medium text-white shadow-xl dark:bg-zinc-100 dark:text-zinc-950">
+        <div role="status" className="toast ss-animate-toast">
           {portalToast}
         </div>
       )}

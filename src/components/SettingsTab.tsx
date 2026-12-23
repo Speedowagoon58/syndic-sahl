@@ -9,14 +9,12 @@ import {
   Download,
   FileJson,
   FileSpreadsheet,
-  History,
   Layers,
   MessageCircle,
   Plus,
   RefreshCw,
   RotateCcw,
   Save,
-  Shield,
   Trash2,
   Upload,
   UserPlus,
@@ -317,21 +315,21 @@ export function SettingsTab() {
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10 sm:space-y-14">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
+        <h1 className="page-title">
           {t.settings.title}
         </h1>
       </div>
 
       {/* 1. Public Resident Transparency Link */}
-      <div className="rounded-xl border border-zinc-200/90 bg-white p-6 shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
+      <section>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-xl">
-            <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+            <h2 className="section-title">
               {t.settings.portalTitle}
             </h2>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1 text-sm text-muted">
               {t.settings.portalDesc}
             </p>
           </div>
@@ -339,27 +337,27 @@ export function SettingsTab() {
             <Link
               href={`/r/${activeBuilding.shareSlug}`}
               target="_blank"
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="btn btn-sm btn-secondary"
             >
               <span>{t.settings.openPortal}</span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-zinc-400" />
+              <ArrowUpRight />
             </Link>
             <a
               href={groupShareWaUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+              className="btn btn-sm btn-primary"
             >
-              <MessageCircle className="h-3.5 w-3.5" />
+              <MessageCircle />
               <span>{t.settings.sharePortalWa}</span>
             </a>
           </div>
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-zinc-200/80 bg-zinc-50 px-3.5 py-2 dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="mt-4 flex items-center justify-between gap-2 rounded-xl bg-subtle py-2 ps-4 pe-2">
           <code
             dir="ltr"
-            className="truncate font-mono text-xs text-zinc-700 dark:text-zinc-300"
+            className="truncate font-sans text-sm text-body"
           >
             {portalUrl}
           </code>
@@ -369,106 +367,106 @@ export function SettingsTab() {
               navigator.clipboard?.writeText(portalUrl);
               showToast(t.header.linkCopied);
             }}
-            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 shrink-0 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="btn btn-sm btn-secondary shrink-0"
           >
-            <Copy className="h-3 w-3" />
+            <Copy />
             <span>{t.settings.copyPortal}</span>
           </button>
         </div>
-      </div>
+      </section>
 
       {/* 2. Building Profile & Privacy Settings */}
       <form
         onSubmit={handleSaveBuilding}
-        className="rounded-xl border border-zinc-200/90 bg-white p-6 shadow-2xs space-y-5 dark:border-zinc-800 dark:bg-[#111113]"
+        className="space-y-5"
       >
-        <div className="flex items-center justify-between border-b border-zinc-100 pb-4 dark:border-zinc-800">
-          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="section-title">
             {t.settings.profileTitle}
           </h2>
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
-          >
-            <Save className="h-3.5 w-3.5" />
-            <span>{t.settings.saveBuilding}</span>
-          </button>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            <label htmlFor="sett-field-1" className="field-label">
               {t.settings.buildingName}
             </label>
             <input
+              id="sett-field-1"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+              className="field"
             />
           </div>
           {activeBuilding.ownedByMe !== false && <ComplexField value={complexName} change={setComplexName} />}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            <label htmlFor="sett-field-2" className="field-label">
               {t.settings.city}
             </label>
             <input
+              id="sett-field-2"
               type="text"
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+              className="field"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            <label htmlFor="sett-field-3" className="field-label">
               {t.settings.defaultFee}
             </label>
             <input
+              id="sett-field-3"
               type="number"
               min={0}
               value={defaultFee}
               onChange={(e) => setDefaultFee(Number(e.target.value))}
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 tabular-nums text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+              className="field tabular-nums"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            <label htmlFor="sett-field-4" className="field-label">
               {t.settings.openingBalance}
             </label>
             <input
+              id="sett-field-4"
               type="number"
               value={openingBalance}
               onChange={(e) => setOpeningBalance(Number(e.target.value))}
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 tabular-nums text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+              className="field tabular-nums"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            <label htmlFor="sett-field-5" className="field-label">
               {t.settings.startMonth}
             </label>
             <input
+              id="sett-field-5"
               type="month"
               value={startMonth}
               onChange={(e) => setStartMonth(e.target.value)}
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+              className="field"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            <label htmlFor="sett-field-6" className="field-label">
               {t.settings.rib}
             </label>
             <input
+              id="sett-field-6"
               type="text"
               value={rib}
               onChange={(e) => setRib(e.target.value)}
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+              className="field"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            <label htmlFor="sett-field-7" className="field-label">
               {t.settings.pinLabel}
             </label>
             <input
+              id="sett-field-7"
               type="text"
               maxLength={4}
               value={sharePin}
@@ -476,30 +474,37 @@ export function SettingsTab() {
                 setSharePin(e.target.value.replace(/\D/g, "").slice(0, 4))
               }
               placeholder={t.settings.pinPlaceholder}
-              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 font-mono text-sm text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400"
+              className="field"
             />
           </div>
           <div className="flex flex-col justify-center">
-            <label className="flex items-center gap-2 text-xs font-medium text-zinc-900 dark:text-zinc-100">
+            <label className="flex items-center gap-2 text-sm font-medium text-ink">
               <input
                 type="checkbox"
                 checked={showNames}
                 onChange={(e) => setShowNames(e.target.checked)}
-                className="h-4 w-4 rounded accent-zinc-900 dark:accent-zinc-100"
+                className="h-4 w-4 rounded-md accent-ink"
               />
               {t.settings.showNamesLabel}
             </label>
-            <p className="mt-1 text-[11px] text-zinc-400 dark:text-zinc-500">
+            <p className="mt-1 text-xs text-muted">
               {t.settings.showNamesHint}
             </p>
           </div>
         </div>
+        <button
+          type="submit"
+          className="btn btn-primary"
+        >
+          <Save />
+          <span>{t.settings.saveBuilding}</span>
+        </button>
       </form>
 
       {/* 3. Apartments Ledger Manager */}
-      <div className="rounded-xl border border-zinc-200/90 bg-white p-6 shadow-2xs space-y-4 dark:border-zinc-800 dark:bg-[#111113]">
+      <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+          <h2 className="section-title">
             {t.settings.apartmentsTitle} ({buildingApartments.length})
           </h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -509,9 +514,9 @@ export function SettingsTab() {
                 setShowCsvImport(!showCsvImport);
                 setShowBulk(false);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="btn btn-sm btn-secondary"
             >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+              <FileSpreadsheet />
               <span>{t.settings.importCsvBtn}</span>
             </button>
 
@@ -522,9 +527,9 @@ export function SettingsTab() {
                 setShowBulk(!showBulk);
                 setShowCsvImport(false);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="btn btn-sm btn-secondary"
             >
-              <Layers className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
+              <Layers />
               <span>{t.settings.bulkAddUnits}</span>
             </button>
           </div>
@@ -534,14 +539,14 @@ export function SettingsTab() {
         {showCsvImport && (
           <form
             onSubmit={handleConfirmCsvImport}
-            className="space-y-3 rounded-lg border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950"
+            className="space-y-3 rounded-2xl bg-subtle p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                <h3 className="section-title">
                   {t.settings.importCsvTitle}
                 </h3>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                <p className="text-xs text-muted">
                   {t.settings.importCsvHint}
                 </p>
               </div>
@@ -549,13 +554,13 @@ export function SettingsTab() {
                 <button
                   type="button"
                   onClick={handleDownloadSampleCsv}
-                  className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  className="btn btn-sm btn-secondary"
                 >
-                  <Download className="h-3 w-3" />
+                  <Download />
                   <span>{t.settings.importDownloadSample}</span>
                 </button>
-                <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">
-                  <Upload className="h-3 w-3" />
+                <label className="btn btn-sm btn-secondary cursor-pointer">
+                  <Upload />
                   <span>{t.settings.importUploadFile}</span>
                   <input
                     type="file"
@@ -572,12 +577,12 @@ export function SettingsTab() {
               value={csvText}
               onChange={(e) => setCsvText(e.target.value)}
               placeholder={t.settings.importCsvPlaceholder}
-              className="w-full rounded-lg border border-zinc-200 bg-white p-3 font-mono text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400"
+              className="field"
             />
 
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                <strong className="tabular-nums text-zinc-900 dark:text-zinc-100">
+              <span className="text-sm font-medium text-body">
+                <strong className="tabular-nums text-ink">
                   {parsedCsvUnits.length}
                 </strong>{" "}
                 {t.settings.importDetectedCount}
@@ -585,7 +590,7 @@ export function SettingsTab() {
               <button
                 type="submit"
                 disabled={parsedCsvUnits.length === 0}
-                className="rounded-lg bg-zinc-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                className="btn btn-sm btn-primary"
               >
                 {t.settings.importConfirmBtn} ({parsedCsvUnits.length})
               </button>
@@ -596,48 +601,51 @@ export function SettingsTab() {
         {showBulk && (
           <form
             onSubmit={handleBulkAdd}
-            className="grid grid-cols-1 gap-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3.5 dark:border-zinc-800 dark:bg-zinc-950 sm:grid-cols-4"
+            className="grid grid-cols-1 gap-3 rounded-2xl bg-subtle p-4.5 sm:grid-cols-4"
           >
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              <label htmlFor="sett-field-8" className="field-label">
                 {t.settings.bulkPrefix}
               </label>
               <input
+                id="sett-field-8"
                 type="text"
                 value={bulkPrefix}
                 onChange={(e) => setBulkPrefix(e.target.value)}
-                className="w-full rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                className="field"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              <label htmlFor="sett-field-9" className="field-label">
                 {t.settings.bulkStartFrom}
               </label>
               <input
+                id="sett-field-9"
                 type="number"
                 min={1}
                 value={bulkStart}
                 onChange={(e) => setBulkStart(Number(e.target.value))}
-                className="w-full rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                className="field"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              <label htmlFor="sett-field-10" className="field-label">
                 {t.settings.bulkCount}
               </label>
               <input
+                id="sett-field-10"
                 type="number"
                 min={1}
                 max={50}
                 value={bulkCount}
                 onChange={(e) => setBulkCount(Number(e.target.value))}
-                className="w-full rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                className="field"
               />
             </div>
             <div className="flex items-end">
               <button
                 type="submit"
-                className="w-full rounded-md bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                className="btn btn-sm btn-primary w-full"
               >
                 {t.settings.bulkConfirm}
               </button>
@@ -648,7 +656,7 @@ export function SettingsTab() {
         {/* Quick Add Single Apartment */}
         <form
           onSubmit={handleAddApartment}
-          className="grid grid-cols-1 gap-2 rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-2.5 dark:border-zinc-800 dark:bg-zinc-950 sm:grid-cols-12"
+          className="grid grid-cols-2 gap-2 rounded-2xl bg-subtle p-3 sm:grid-cols-12"
         >
           <input
             type="text"
@@ -656,57 +664,57 @@ export function SettingsTab() {
             value={newLabel}
             onChange={(e) => setNewLabel(e.target.value)}
             placeholder={t.settings.unitLabel}
-            className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 sm:col-span-2"
+            className="field sm:col-span-2"
           />
           <input
             type="text"
             value={newResident}
             onChange={(e) => setNewResident(e.target.value)}
             placeholder={t.settings.residentName}
-            className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 sm:col-span-3"
+            className="field sm:col-span-3"
           />
           <input
             type="text"
             value={newPhone}
             onChange={(e) => setNewPhone(e.target.value)}
             placeholder={t.settings.phone}
-            className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 sm:col-span-2"
+            className="field sm:col-span-2"
           />
           <select
             aria-label={t.settings.billingCycle}
             value={newCycle}
             onChange={(e) => setNewCycle(normalizeBillingCycle(e.target.value))}
-            className="rounded-md border border-zinc-200 bg-white px-2 py-1.5 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 sm:col-span-2"
+            className="field sm:col-span-2"
           >
             <option value="monthly">{t.payments.cycleShort.monthly}</option>
             <option value="quarterly">{t.payments.cycleShort.quarterly}</option>
             <option value="annual">{t.payments.cycleShort.annual}</option>
           </select>
-          <div className="flex gap-1.5 sm:col-span-3">
+          <div className="col-span-2 flex gap-2 sm:col-span-3">
             <input
               type="number"
               min={0}
               value={newFee}
               onChange={(e) => setNewFee(Number(e.target.value))}
               placeholder={t.settings.customFee}
-              className="w-20 rounded-md border border-zinc-200 bg-white px-2 py-1.5 tabular-nums text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+              className="field tabular-nums sm:!w-20"
             />
             <button
               type="submit"
-              className="inline-flex flex-1 items-center justify-center gap-1 rounded-md bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+              className="btn btn-primary flex-1"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus />
               <span>{t.settings.addUnit}</span>
             </button>
           </div>
         </form>
 
         {/* Editable Apartments Rows */}
-        <div className="divide-y divide-zinc-100 rounded-lg border border-zinc-200/90 dark:divide-zinc-800 dark:border-zinc-800">
+        <div className="divide-y divide-line border-y border-line">
           {buildingApartments.map((apt) => (
             <div
               key={apt.id}
-              className="grid grid-cols-1 items-center gap-2 p-2.5 sm:grid-cols-12"
+              className="grid grid-cols-2 items-center gap-2 py-3 sm:grid-cols-12 sm:gap-1 sm:py-1.5 [&_.field]:sm:border-transparent [&_.field]:sm:bg-transparent [&_.field:hover]:sm:border-line-strong [&_.field:focus]:sm:border-ink"
             >
               <div className="sm:col-span-2">
                 <input
@@ -717,7 +725,7 @@ export function SettingsTab() {
                       updateApartment(apt.id, { unitLabel: e.target.value });
                     }
                   }}
-                  className="w-full rounded-md border border-zinc-200/80 bg-zinc-50/50 px-2.5 py-1 text-xs font-semibold text-zinc-900 focus:bg-white focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:bg-zinc-950 dark:focus:border-zinc-400"
+                  className="field"
                 />
               </div>
               <div className="sm:col-span-3">
@@ -730,7 +738,7 @@ export function SettingsTab() {
                       updateApartment(apt.id, { residentName: e.target.value });
                     }
                   }}
-                  className="w-full rounded-md border border-zinc-200/80 bg-white px-2.5 py-1 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400"
+                  className="field"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -743,7 +751,7 @@ export function SettingsTab() {
                       updateApartment(apt.id, { phone: e.target.value });
                     }
                   }}
-                  className="w-full rounded-md border border-zinc-200/80 bg-white px-2.5 py-1 font-mono text-xs text-zinc-600 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400"
+                  className="field"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -755,7 +763,7 @@ export function SettingsTab() {
                       billingCycle: normalizeBillingCycle(e.target.value),
                     })
                   }
-                  className="w-full rounded-md border border-zinc-200/80 bg-white px-2 py-1 text-xs font-medium text-zinc-700 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:focus:border-zinc-400"
+                  className="field"
                 >
                   <option value="monthly">{t.payments.cycleShort.monthly}</option>
                   <option value="quarterly">{t.payments.cycleShort.quarterly}</option>
@@ -769,10 +777,10 @@ export function SettingsTab() {
                   onClick={() =>
                     updateApartment(apt.id, { active: !apt.active })
                   }
-                  className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                  className={`tag cursor-pointer ${
                     apt.active
-                      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400"
-                      : "bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500"
+                      ? "tag-good"
+                      : ""
                   }`}
                 >
                   {apt.active
@@ -783,64 +791,66 @@ export function SettingsTab() {
             </div>
           ))}
         </div>
-      </div>
+      </section>
 
       {(activeBuildingRole === "syndic" || activeBuildingRole === "assistant") && <JoinCodeCard />}
 
       {/* 3.5 Private Access & Invited Members (Syndic / Building Admins / Tenants) */}
       {(activeBuildingRole === "syndic" || activeBuildingRole === "assistant") && (
-        <div className="rounded-xl border border-zinc-200/90 bg-white p-6 shadow-2xs space-y-5 dark:border-zinc-800 dark:bg-[#111113]">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950 dark:text-zinc-100">
-                <Shield className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
-                <span>{t.settings.membersTitle}</span>
+              <h2 className="section-title">
+              {t.settings.membersTitle}
               </h2>
-              <p className="mt-1 max-w-2xl text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="mt-1 max-w-2xl text-sm text-muted">
                 {t.settings.membersDesc}
               </p>
             </div>
-            <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+            <span className="tag">
               {t.header.roleBadge[activeBuildingRole]}
             </span>
           </div>
 
           <form
             onSubmit={handleInviteMember}
-            className="grid grid-cols-1 gap-3 rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950 sm:grid-cols-12"
+            className="grid grid-cols-1 gap-3 rounded-2xl bg-subtle p-4 sm:grid-cols-12"
           >
             <div className="sm:col-span-4">
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+              <label htmlFor="sett-field-11" className="field-label">
                 {t.settings.inviteEmailLabel} *
               </label>
               <input
+                id="sett-field-11"
                 type="email"
                 required
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
                 placeholder={t.settings.inviteEmailPlaceholder}
-                className="w-full rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+                className="field"
               />
             </div>
 
             <div className="sm:col-span-3">
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+              <label htmlFor="sett-field-12" className="field-label">
                 {t.settings.inviteNameLabel}
               </label>
               <input
+                id="sett-field-12"
                 type="text"
                 value={inviteName}
                 onChange={(e) => setInviteName(e.target.value)}
                 placeholder={t.settings.inviteNamePlaceholder}
-                className="w-full rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+                className="field"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+              <label htmlFor="sett-field-13" className="field-label">
                 {t.settings.inviteRoleLabel}
               </label>
               <select
+                id="sett-field-13"
                 aria-label={t.settings.inviteRoleLabel}
                 value={activeBuildingRole === "syndic" ? inviteRole : "tenant"}
                 disabled={activeBuildingRole !== "syndic"}
@@ -849,7 +859,7 @@ export function SettingsTab() {
                     e.target.value === "assistant" ? "assistant" : "tenant"
                   )
                 }
-                className="w-full rounded-md border border-zinc-200 bg-white px-2 py-1.5 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none disabled:opacity-70 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                className="field"
               >
                 {activeBuildingRole === "syndic" && (
                   <option value="assistant">{t.header.roleBadge.assistant}</option>
@@ -859,10 +869,11 @@ export function SettingsTab() {
             </div>
 
             <div className="sm:col-span-3">
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+              <label htmlFor="sett-field-14" className="field-label">
                 {t.settings.inviteUnitLabel}
               </label>
               <select
+                id="sett-field-14"
                 aria-label={t.settings.inviteUnitLabel}
                 value={inviteAptId}
                 onChange={(e) => {
@@ -875,7 +886,7 @@ export function SettingsTab() {
                     }
                   }
                 }}
-                className="w-full rounded-md border border-zinc-200 bg-white px-2 py-1.5 text-xs text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                className="field"
               >
                 <option value="">{t.settings.inviteNoUnitOption}</option>
                 {buildingApartments.map((apt) => (
@@ -888,7 +899,7 @@ export function SettingsTab() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-12 pt-1">
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs text-muted">
                 {(activeBuildingRole === "syndic" ? inviteRole : "tenant") ===
                 "assistant"
                   ? t.settings.roleHelpAssistant
@@ -897,20 +908,20 @@ export function SettingsTab() {
               <button
                 type="submit"
                 disabled={inviteBusy}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                className="btn btn-sm btn-primary"
               >
-                <UserPlus className="h-3.5 w-3.5" />
+                <UserPlus />
                 <span>{t.settings.inviteSubmitBtn}</span>
               </button>
             </div>
           </form>
 
           {buildingMemberships.length === 0 ? (
-            <p className="text-xs text-zinc-400 dark:text-zinc-500">
+            <p className="text-sm text-muted">
               {t.settings.noMembersYet}
             </p>
           ) : (
-            <div className="divide-y divide-zinc-100 rounded-lg border border-zinc-200/90 dark:divide-zinc-800 dark:border-zinc-800">
+            <div className="divide-y divide-line border-y border-line">
               {buildingMemberships.map((m) => {
                 const linkedApt = m.apartmentId
                   ? buildingApartments.find((a) => a.id === m.apartmentId)
@@ -938,42 +949,42 @@ export function SettingsTab() {
                 return (
                   <div
                     key={m.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
                   >
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                        <span className="font-semibold text-ink">
                           {m.displayName || m.email}
                         </span>
                         <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                          className={`tag ${
                             m.role === "syndic"
-                              ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
+                              ? "!bg-ink !text-on-ink"
                               : m.role === "assistant"
-                              ? "bg-sky-50 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
-                              : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                              ? ""
+                              : ""
                           }`}
                         >
                           {t.header.roleBadge[m.role]}
                         </span>
                         <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                          className={`tag ${
                             m.status === "active"
-                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400"
-                              : "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                              ? "tag-good"
+                              : "tag-warn"
                           }`}
                         >
                           {t.settings.memberStatus[m.status]}
                         </span>
                         {linkedApt && (
-                          <span className="rounded border border-zinc-200 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
+                          <span className="tag">
                             {linkedApt.unitLabel}
                           </span>
                         )}
                       </div>
                       <p
                         dir="ltr"
-                        className="truncate text-start font-mono text-[11px] text-zinc-400 dark:text-zinc-500"
+                        className="truncate text-start tabular-nums text-xs text-muted"
                       >
                         {m.email}
                       </p>
@@ -994,7 +1005,7 @@ export function SettingsTab() {
                                 apartmentId: e.target.value || null,
                               })
                             }
-                            className="max-w-36 truncate rounded-md border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                            className="field !h-9 !w-auto max-w-36"
                           >
                             <option value="">{t.settings.inviteNoUnitOption}</option>
                             {buildingApartments.map((apt) => (
@@ -1018,7 +1029,7 @@ export function SettingsTab() {
                                   : "tenant",
                             })
                           }
-                          className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                          className="field !h-9 !w-auto"
                         >
                           <option value="assistant">
                             {t.header.roleBadge.assistant}
@@ -1035,18 +1046,18 @@ export function SettingsTab() {
                               navigator.clipboard?.writeText(inviteUrl);
                               showToast(t.settings.inviteLinkCopied);
                             }}
-                            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                            className="btn btn-sm btn-secondary"
                           >
-                            <Copy className="h-3 w-3" />
+                            <Copy />
                             <span>{t.settings.inviteCopyLink}</span>
                           </button>
                           <a
                             href={waInviteUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                            className="btn btn-sm btn-secondary"
                           >
-                            <MessageCircle className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                            <MessageCircle />
                             <span>{t.settings.inviteSendWa}</span>
                           </a>
                         </>
@@ -1064,9 +1075,9 @@ export function SettingsTab() {
                                 void transferOwnership(activeBuilding.id, m.id);
                               }
                             }}
-                            className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50/70 px-2 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950"
+                            className="btn btn-sm btn-secondary"
                           >
-                            <ArrowRightLeft className="h-3 w-3" />
+                            <ArrowRightLeft />
                             <span>{t.settings.transferSyndicBtn}</span>
                           </button>
                         )}
@@ -1079,7 +1090,7 @@ export function SettingsTab() {
                               void revokeMember(m.id);
                             }
                           }}
-                          className="rounded-md border border-red-200 bg-white px-2 py-1 text-[11px] font-medium text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:bg-zinc-950 dark:text-red-400 dark:hover:bg-red-950/50"
+                          className="btn btn-sm btn-danger"
                         >
                           {t.settings.inviteRevokeBtn}
                         </button>
@@ -1092,22 +1103,21 @@ export function SettingsTab() {
           )}
 
           {activeBuildingRole === "syndic" && (
-            <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
+            <p className="text-xs text-muted">
               {t.settings.transferSyndicActiveOnlyHint}
             </p>
           )}
-        </div>
+        </section>
       )}
 
       {/* 3.6 Excel/CSV Exports & JSON Backup */}
       {(activeBuildingRole === "syndic" || activeBuildingRole === "assistant") && (
-        <div className="rounded-xl border border-zinc-200/90 bg-white p-6 shadow-2xs space-y-4 dark:border-zinc-800 dark:bg-[#111113]">
-          <div className="border-b border-zinc-100 pb-4 dark:border-zinc-800">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950 dark:text-zinc-100">
-              <FileSpreadsheet className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
-              <span>{t.settings.exportBackupTitle}</span>
+        <section className="space-y-4">
+          <div>
+            <h2 className="section-title">
+              {t.settings.exportBackupTitle}
             </h2>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1 text-sm text-muted">
               {t.settings.exportBackupDesc}
             </p>
           </div>
@@ -1122,9 +1132,9 @@ export function SettingsTab() {
                   locale
                 )
               }
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="btn btn-secondary"
             >
-              <Download className="h-3.5 w-3.5 text-zinc-400" />
+              <Download />
               <span>{t.settings.exportPaymentsCsv}</span>
             </button>
             <button
@@ -1138,9 +1148,9 @@ export function SettingsTab() {
                   locale
                 )
               }
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="btn btn-secondary"
             >
-              <Download className="h-3.5 w-3.5 text-zinc-400" />
+              <Download />
               <span>{t.settings.exportArrearsCsv}</span>
             </button>
             <button
@@ -1148,9 +1158,9 @@ export function SettingsTab() {
               onClick={() =>
                 exportExpensesCsv(activeBuilding, buildingExpenses, locale)
               }
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="btn btn-secondary"
             >
-              <Download className="h-3.5 w-3.5 text-zinc-400" />
+              <Download />
               <span>{t.settings.exportExpensesCsv}</span>
             </button>
             <button
@@ -1169,25 +1179,24 @@ export function SettingsTab() {
                 setBackupBusy(false);
                 if (missingPhotos > 0) showToast(t.settings.backupPhotosMissing);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+              className="btn btn-primary"
             >
-              <FileJson className="h-3.5 w-3.5" />
+              <FileJson />
               <span>{backupBusy ? t.common.loading : t.settings.exportBackupJson}</span>
             </button>
           </div>
-        </div>
+        </section>
       )}
 
       {/* 3.7 Activity / Audit Log */}
       {(activeBuildingRole === "syndic" || activeBuildingRole === "assistant") && (
-        <div className="rounded-xl border border-zinc-200/90 bg-white p-6 shadow-2xs space-y-4 dark:border-zinc-800 dark:bg-[#111113]">
-          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-zinc-100 pb-4 dark:border-zinc-800">
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950 dark:text-zinc-100">
-                <History className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
-                <span>{t.settings.auditLogTitle}</span>
+              <h2 className="section-title">
+              {t.settings.auditLogTitle}
               </h2>
-              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="mt-1 text-sm text-muted">
                 {t.settings.auditLogDesc}
               </p>
             </div>
@@ -1195,20 +1204,20 @@ export function SettingsTab() {
               <button
                 type="button"
                 onClick={() => void refreshWorkspace()}
-                className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                className="btn btn-sm btn-secondary"
               >
-                <RefreshCw className="h-3 w-3" />
+                <RefreshCw />
                 <span>{t.settings.refreshAuditLog}</span>
               </button>
             )}
           </div>
 
           {buildingAuditLogs.length === 0 ? (
-            <p className="text-xs text-zinc-400 dark:text-zinc-500">
+            <p className="text-sm text-muted">
               {t.settings.auditLogEmpty}
             </p>
           ) : (
-            <div className="max-h-72 divide-y divide-zinc-100 overflow-y-auto rounded-lg border border-zinc-200/90 dark:divide-zinc-800 dark:border-zinc-800">
+            <div className="max-h-72 divide-y divide-line overflow-y-auto border-y border-line">
               {buildingAuditLogs.map((log) => {
                 const actionLabel =
                   t.settings.auditActions[
@@ -1217,23 +1226,23 @@ export function SettingsTab() {
                 return (
                   <div
                     key={log.id}
-                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+                        <span className="tag">
                           {actionLabel}
                         </span>
-                        <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                        <span className="font-medium text-ink">
                           {log.summary}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[11px] text-zinc-400 dark:text-zinc-500">
+                      <p className="mt-0.5 text-xs text-muted">
                         {log.actorName || log.actorEmail} •{" "}
                         {t.header.roleBadge[log.actorRole]}
                       </p>
                     </div>
-                    <span className="tabular-nums text-[11px] text-zinc-400">
+                    <span className="tabular-nums text-xs text-muted">
                       {formatDateTimeShort(log.createdAt, locale)}
                     </span>
                   </div>
@@ -1241,13 +1250,13 @@ export function SettingsTab() {
               })}
             </div>
           )}
-        </div>
+        </section>
       )}
 
       {/* 4. Founder Demo Controls & Danger Zone */}
       {(isFounder || !cloudConnected) && (
-        <div className="rounded-xl border border-zinc-200/80 bg-zinc-100/60 p-5 dark:border-zinc-800 dark:bg-[#111113]">
-          <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-500 dark:text-zinc-400">
+        <div className="rounded-2xl bg-subtle p-4">
+          <h3 className="stat-label">
             {t.settings.demoToolsTitle}
           </h3>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -1256,7 +1265,7 @@ export function SettingsTab() {
             <button
               type="button"
               onClick={() => adminSetBuildingExpired(activeBuilding.id)}
-              className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="btn btn-sm btn-secondary"
             >
               {t.settings.simulateExpired}
             </button>
@@ -1264,7 +1273,7 @@ export function SettingsTab() {
             <button
               type="button"
               onClick={() => adminRestoreBuildingTrial(activeBuilding.id)}
-              className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="btn btn-sm btn-secondary"
             >
               {t.settings.restoreTrial}
             </button>
@@ -1272,19 +1281,19 @@ export function SettingsTab() {
             <button
               type="button"
               onClick={resetDemoData}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="btn btn-sm btn-secondary"
             >
-              <RotateCcw className="h-3.5 w-3.5 text-zinc-400" />
+              <RotateCcw className="h-4 w-4 text-muted" />
               <span>{t.settings.resetDemo}</span>
             </button>
             </>)}
 
             <Link
               href="/admin"
-              className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+              className="btn btn-sm btn-primary"
             >
               <span>{t.settings.openAdminPanel}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
+              <ArrowUpRight />
             </Link>
           </div>
         </div>
@@ -1293,8 +1302,8 @@ export function SettingsTab() {
       {activeBuildingRole === "syndic" && <ComplexMembership onCleared={() => setComplexName("")} />}
 
       {activeBuildingRole === "syndic" && (
-        <div className="rounded-xl border border-red-200/80 bg-red-50/40 p-5 dark:border-red-900/40 dark:bg-[#111113]">
-          <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-red-700 dark:text-red-400">
+        <div className="rounded-2xl border border-bad/25 bg-bad-soft p-5">
+          <h3 className="stat-label">
             {t.settings.dangerZoneTitle}
           </h3>
           <div className="mt-3">
@@ -1307,9 +1316,9 @@ export function SettingsTab() {
                   deleteBuilding(activeBuilding.id);
                 }
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-red-900/60 dark:bg-zinc-950 dark:text-red-400 dark:hover:bg-red-950/50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-bad/25 bg-surface px-3 py-1.5 text-sm font-medium text-bad hover:bg-bad-soft disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 />
               <span>{t.settings.deleteBuildingBtn}</span>
             </button>
           </div>

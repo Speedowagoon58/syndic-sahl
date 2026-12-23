@@ -32,8 +32,8 @@ const labels = {
     amount: "المبلغ", date: "التاريخ", category: "الفئة", basis: "التوزيع", all: "الكل",
   },
 };
-const field = "mt-1 block w-full rounded-lg border border-zinc-300 bg-white p-2 dark:border-zinc-700 dark:bg-zinc-950";
-const button = "rounded-lg border border-zinc-300 px-3 py-2 text-xs font-semibold dark:border-zinc-700";
+const field = "field mt-1.5";
+const button = "btn btn-sm btn-secondary";
 
 export function ComplexActions({ rows }: { rows: ReturnType<typeof complexRows> }) {
   const { t, locale, activeBuilding, refreshWorkspace, selectedMonthKey } = useApp();
@@ -64,12 +64,12 @@ export function ComplexActions({ rows }: { rows: ReturnType<typeof complexRows> 
           setStatus(""); setRequestId(crypto.randomUUID()); setKind(k);
           setAmount(""); setWeights({}); setExcluded([]); setMethod("equal");
         }}>+ {l[k]}</button>)}
-      <span role="status" className="text-emerald-700 dark:text-emerald-400">{status}</span>
+      <span role="status" className="text-good">{status}</span>
     </div>
   );
 
   return (
-    <form className="mt-4 rounded-xl bg-zinc-50 p-3 text-xs dark:bg-zinc-900" onSubmit={async e => {
+    <form className="mt-4 rounded-2xl bg-subtle p-4 text-sm" onSubmit={async e => {
       e.preventDefault();
       if (pending || !chosen.length || (expense && !preview) || !window.confirm(l.confirm)) return;
       const fields = Object.fromEntries(new FormData(e.currentTarget));
@@ -110,14 +110,14 @@ export function ComplexActions({ rows }: { rows: ReturnType<typeof complexRows> 
         {rows.map(r => {
           const checked = !excluded.includes(r.id);
           const share = preview?.find(p => p.id === r.id);
-          return <div key={r.id} className="flex flex-wrap items-center gap-2 border-t border-zinc-200 pt-2 dark:border-zinc-700">
+          return <div key={r.id} className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
             <label className="flex flex-1 items-center gap-2">
               <input type="checkbox" checked={checked} onChange={() => setExcluded(checked ? [...excluded,r.id] : excluded.filter(id => id !== r.id))} />
               <bdi>{r.name}</bdi> {expense && method === "units" && " · " + r.values[0]}
             </label>
             {checked && expense && (method === "shares" || method === "percent") &&
               <input aria-label={r.name + " " + l.methods[methods.indexOf(method)]} inputMode="decimal" placeholder={method === "percent" ? "%" : "0"}
-                className="w-20 rounded border border-zinc-300 bg-transparent p-2" required value={weights[r.id] ?? ""}
+                className="field !w-20" required value={weights[r.id] ?? ""}
                 onChange={e => setWeights({...weights,[r.id]:e.target.value})} />}
             {expense && share && <bdi className="font-semibold tabular-nums">{(share.amount/100).toFixed(2)} MAD</bdi>}
           </div>;
@@ -125,7 +125,7 @@ export function ComplexActions({ rows }: { rows: ReturnType<typeof complexRows> 
         {expense && amount && !preview && <p role="alert">{l.invalid}</p>}
         <p role="status">{status}</p>
         <div className="flex flex-wrap gap-2">
-          <button className="rounded-lg bg-zinc-900 px-3 py-2 font-semibold text-white disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900"
+          <button className="btn btn-sm btn-primary"
             disabled={!chosen.length || (expense && !preview)}>{pending ? "…" : expense ? l.save : l.send}</button>
           <button className={button} type="button" onClick={() => setKind(null)}>{l.cancel}</button>
         </div>
@@ -146,7 +146,7 @@ export function ReverseShared({ id }: { id: string }) {
     en: "Reverse entire shared expense",
   }[locale];
   if (!activeBuilding.ownedByMe || buildings.some(b => !b?.ownedByMe)) return <bdi>#{id.slice(3,11)}</bdi>;
-  return <button type="button" className="text-xs underline" disabled={pending} onClick={async () => {
+  return <button type="button" className="text-sm underline" disabled={pending} onClick={async () => {
     const details = entries.map((e,i) => buildings[i]?.name + " · " + e.amount.toFixed(2) + " MAD");
     if (!window.confirm([label + "?", ...details].join("\n"))) return;
     setPending(true);
