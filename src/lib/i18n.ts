@@ -21,7 +21,6 @@ const fr = {
     lotActivePlural: "lots actifs",
     darkMode: "Mode sombre",
     lightMode: "Mode clair",
-    cloudSynced: "Cloud Neon",
     localMode: "Mode local",
     roleBadge: {
       syndic: "Syndic",
@@ -644,7 +643,6 @@ const ar: TranslationDict = {
     lotActivePlural: "شقة نشطة",
     darkMode: "الوضع الليلي",
     lightMode: "الوضع النهاري",
-    cloudSynced: "سحابة Neon",
     localMode: "وضع محلي",
     roleBadge: {
       syndic: "السانديك",
@@ -1265,7 +1263,6 @@ const en: TranslationDict = {
     "lotActivePlural": "active units",
     "darkMode": "Dark mode",
     "lightMode": "Light mode",
-    "cloudSynced": "Neon Cloud",
     "localMode": "Local mode",
     "roleBadge": {
       "syndic": "Property manager",

@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Lock, Moon, Printer, Sun } from "lucide-react";
+import { ArrowLeft, Lock, Printer } from "lucide-react";
+import { ThemeToggle } from "@/components/Brand";
 import { useApp } from "@/context/AppContext";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { APP_NAME } from "@/lib/config";
@@ -27,7 +28,7 @@ export default function ReceiptPage() {
   const params = useParams<{ id: string }>();
   const paymentId = typeof params?.id === "string" ? params.id : "";
 
-  const { hydrated, data, locale, theme, toggleTheme, t } = useApp();
+  const { hydrated, data, locale, t } = useApp();
   const [cloudLoading, setCloudLoading] = useState(true);
   const [cloudMode, setCloudMode] = useState<"unknown" | "local" | "cloud">(
     "unknown"
@@ -99,17 +100,17 @@ export default function ReceiptPage() {
   if (cloudError !== "none") {
     const redirectParam = encodeURIComponent(`/receipt/${paymentId}`);
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F6F6F4] p-6 text-center dark:bg-[#09090B]">
-        <div className="ss-animate-fade-up w-full max-w-md rounded-xl border border-zinc-200 bg-white p-7 dark:border-zinc-800 dark:bg-[#111113]">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-6 text-center">
+        <div className="card ss-animate-fade-up w-full max-w-md p-7">
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-subtle text-ink">
             <Lock className="h-4 w-4" />
           </div>
-          <h1 className="mt-4 text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+          <h1 className="mt-4 text-sm font-semibold text-ink">
             {cloudError === "auth_required"
               ? t.receipt.authRequiredTitle
               : t.receipt.forbiddenTitle}
           </h1>
-          <p className="mt-1.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+          <p className="mt-1.5 text-sm leading-relaxed text-muted">
             {cloudError === "auth_required"
               ? t.receipt.authRequiredDesc
               : t.receipt.forbiddenDesc}
@@ -117,16 +118,16 @@ export default function ReceiptPage() {
           {cloudError === "auth_required" ? (
             <Link
               href={`/sign-in?redirect_url=${redirectParam}`}
-              className="mt-5 inline-flex w-full items-center justify-center rounded-lg bg-zinc-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
+              className="btn btn-primary mt-5 w-full"
             >
               {t.common.signInBtn}
             </Link>
           ) : (
             <Link
               href="/"
-              className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+              className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft />
               {t.portal.backHome}
             </Link>
           )}
@@ -163,25 +164,25 @@ export default function ReceiptPage() {
 
   if (!payment || !building || !apartment) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F6F6F4] p-6 text-center dark:bg-[#09090B]">
-        <div className="max-w-md rounded-xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-[#111113]">
-          <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-6 text-center">
+        <div className="card max-w-md p-8">
+          <p className="section-title">
             {loadFailed ? t.portal.loadFailed : t.receipt.notFound}
           </p>
           {loadFailed && (
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="me-2 mt-4 rounded-lg border border-zinc-200 px-3.5 py-2 text-xs font-medium text-zinc-800 dark:border-zinc-700 dark:text-zinc-200"
+              className="me-2 mt-4 rounded-lg border border-line px-3.5 py-2 text-sm font-medium text-ink"
             >
               {t.common.retryBtn}
             </button>
           )}
           <Link
             href="/"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-2 text-sm font-medium text-on-ink"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft />
             {t.receipt.backBtn}
           </Link>
         </div>
@@ -200,107 +201,87 @@ export default function ReceiptPage() {
   const backLabel = isPortalReturn ? t.receipt.backToPortal : t.receipt.backBtn;
 
   return (
-    <div className="min-h-screen bg-[#F6F6F4] py-8 px-4 text-zinc-950 dark:bg-[#09090B] dark:text-zinc-100">
-      {/* Action Bar */}
-      <div className="no-print mx-auto mb-6 flex max-w-xl items-center justify-between">
-        <Link
-          href={backHref}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          {backLabel}
+    <div className="min-h-screen bg-canvas px-4 pt-3 pb-12 text-ink">
+      <div className="no-print mx-auto mb-4 flex max-w-xl items-center justify-between gap-2">
+        <Link href={backHref} aria-label={backLabel} className="btn btn-ghost -ms-3 min-w-0 shrink">
+          <ArrowLeft className="rtl:rotate-180" />
+          <span className="truncate max-sm:hidden">{backLabel}</span>
         </Link>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? t.header.lightMode : t.header.darkMode}
-            title={theme === "dark" ? t.header.lightMode : t.header.darkMode}
-            className="rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-          >
-            {theme === "dark" ? (
-              <Sun className="h-3.5 w-3.5" />
-            ) : (
-              <Moon className="h-3.5 w-3.5" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
-          >
-            <Printer className="h-3.5 w-3.5" />
+        <div className="flex shrink-0 items-center gap-1">
+          <ThemeToggle />
+          <button type="button" onClick={() => window.print()} className="btn btn-primary">
+            <Printer />
             {t.receipt.printBtn}
           </button>
         </div>
       </div>
 
       {/* Printable Quittance Sheet */}
-      <div className="print-sheet mx-auto max-w-xl overflow-hidden rounded-xl border border-zinc-200/90 bg-white p-8 shadow-xs dark:border-zinc-800 dark:bg-[#111113]">
-        <div className="flex items-start justify-between border-b border-zinc-900 pb-6 dark:border-zinc-700">
+      <div className="paper print-sheet mx-auto max-w-xl rounded-2xl border border-line p-5 sm:p-10">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4 border-b border-line pb-6">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-400">
+            <p className="stat-label">
               {t.receipt.subtitleAr}
             </p>
-            <h1 className="mt-1 text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
               {t.receipt.title}
             </h1>
-            <p className="mt-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+            <p className="mt-1 text-body">
               {building.name} — {building.city}
             </p>
           </div>
-          <div className="text-end">
-            <span className="block text-[10px] font-medium uppercase tracking-[0.06em] text-zinc-400">
+          <div className="sm:text-end">
+            <span className="stat-label block">
               {t.receipt.receiptNo}
             </span>
-            <span className="mt-0.5 block font-mono text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+            <span className="mt-0.5 block tabular-nums text-sm font-semibold text-ink">
               {payment.receiptNumber}
             </span>
-            <span className="mt-1 block tabular-nums text-xs text-zinc-400">
+            <span className="mt-1 block tabular-nums text-sm text-muted">
               {formatDateShort(payment.paidAt, locale)}
             </span>
           </div>
         </div>
 
-        <div className="mt-6 divide-y divide-zinc-100 text-xs dark:divide-zinc-800">
-          <div className="flex justify-between py-3">
-            <span className="text-zinc-500 dark:text-zinc-400">
+        <div className="divide-y divide-line py-3 text-sm">
+          <div className="flex justify-between gap-6 py-3">
+            <span className="text-muted">
               {t.receipt.unit}
             </span>
-            <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+            <span className="text-end font-medium text-ink">
               {apartment.unitLabel}
             </span>
           </div>
-          <div className="flex justify-between py-3">
-            <span className="text-zinc-500 dark:text-zinc-400">
+          <div className="flex justify-between gap-6 py-3">
+            <span className="text-muted">
               {t.receipt.resident}
             </span>
-            <span className="font-medium text-zinc-900 dark:text-zinc-100">
+            <span className="text-end font-medium text-ink">
               {apartment.residentName || "—"}
             </span>
           </div>
-          <div className="flex justify-between py-3">
-            <span className="text-zinc-500 dark:text-zinc-400">
+          <div className="flex justify-between gap-6 py-3">
+            <span className="text-muted">
               {t.receipt.period}
             </span>
-            <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+            <span className="text-end font-medium text-ink">
               {formatMonthLabel(payment.monthKey, locale)}
             </span>
           </div>
-          <div className="flex justify-between py-3">
-            <span className="text-zinc-500 dark:text-zinc-400">
+          <div className="flex justify-between gap-6 py-3">
+            <span className="text-muted">
               {t.receipt.method}
             </span>
-            <span className="font-medium text-zinc-900 dark:text-zinc-100">
+            <span className="text-end font-medium text-ink">
               {t.payments.methods[payment.method]}
             </span>
           </div>
           {payment.note && (
-            <div className="flex justify-between py-3">
-              <span className="text-zinc-500 dark:text-zinc-400">
+            <div className="flex justify-between gap-6 py-3">
+              <span className="text-muted">
                 {t.receipt.note}
               </span>
-              <span className="text-zinc-700 dark:text-zinc-300">
+              <span className="min-w-0 text-end break-words text-body">
                 {payment.note}
               </span>
             </div>
@@ -308,26 +289,26 @@ export default function ReceiptPage() {
         </div>
 
         {/* Amount Paid Box */}
-        <div className="mt-6 flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 px-5 py-4 dark:border-zinc-800 dark:bg-zinc-950">
-          <span className="text-xs font-semibold uppercase tracking-[0.05em] text-zinc-500 dark:text-zinc-400">
+        <div className="flex items-baseline justify-between gap-4 border-y border-line py-5">
+          <span className="stat-label">
             {t.receipt.amount}
           </span>
-          <span className="tabular-nums text-2xl font-bold text-zinc-950 dark:text-zinc-100">
+          <span className="tabular-nums text-2xl font-semibold text-ink">
             {formatMAD(payment.amount, locale)}
           </span>
         </div>
 
         {/* A month paid in several parts: where it stood after this receipt */}
         {month && (month.remaining > 0 || month.paidToDate !== payment.amount) && (
-          <dl className="mt-3 divide-y divide-zinc-100 rounded-lg border border-zinc-200 px-5 text-xs dark:divide-zinc-800 dark:border-zinc-800">
+          <dl className="divide-y divide-line border-b border-line text-sm">
             {[
               [t.receipt.monthDue, month.due],
               [t.receipt.monthPaid, month.paidToDate],
               [t.receipt.monthLeft, month.remaining],
             ].map(([label, amount]) => (
               <div key={label} className="flex justify-between py-2.5">
-                <dt className="text-zinc-500 dark:text-zinc-400">{label}</dt>
-                <dd className="tabular-nums font-semibold text-zinc-900 dark:text-zinc-100">
+                <dt className="text-muted">{label}</dt>
+                <dd className="tabular-nums font-semibold text-ink">
                   {formatMAD(Number(amount), locale)}
                 </dd>
               </div>
@@ -335,9 +316,9 @@ export default function ReceiptPage() {
           </dl>
         )}
 
-        <div className="mt-6 flex items-center justify-between border-t border-zinc-100 pt-4 text-[11px] text-zinc-400 dark:border-zinc-800">
-          <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+          <span className="inline-flex items-center gap-1.5 font-medium text-good">
+            <span className="h-1.5 w-1.5 rounded-full bg-good" />
             {t.receipt.certified}
           </span>
           <span>{APP_NAME} • Maroc</span>

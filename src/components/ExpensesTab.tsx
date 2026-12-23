@@ -5,7 +5,6 @@ import Image from "next/image";
 import {
   Camera,
   Download,
-  Eye,
   Plus,
   Receipt,
   Trash2,
@@ -21,6 +20,7 @@ import {
 } from "@/lib/calculations";
 import { exportExpensesCsv } from "@/lib/export-csv";
 import { readChosenPhoto } from "@/lib/image";
+import { Stat, Stats } from "@/components/Stat";
 import { ReceiptLightbox } from "@/components/ReceiptLightbox";
 import type { ExpenseCategory } from "@/lib/types";
 
@@ -32,15 +32,6 @@ const CATEGORIES: ExpenseCategory[] = [
   "reparation",
   "autre",
 ];
-
-const CATEGORY_COLORS: Record<ExpenseCategory, string> = {
-  gardiennage: "bg-zinc-900 dark:bg-zinc-200",
-  eau_electricite: "bg-emerald-600",
-  ascenseur: "bg-amber-500",
-  nettoyage: "bg-sky-600",
-  reparation: "bg-rose-500",
-  autre: "bg-zinc-400",
-};
 
 export function ExpensesTab() {
   const {
@@ -120,14 +111,14 @@ export function ExpensesTab() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Header + Add button */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
+          <h1 className="page-title">
             {t.expenses.title}
           </h1>
-          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="page-hint">
             {t.expenses.subtitle}
           </p>
         </div>
@@ -137,196 +128,117 @@ export function ExpensesTab() {
             onClick={() =>
               exportExpensesCsv(activeBuilding, buildingExpenses, locale)
             }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-3 py-2 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="btn btn-secondary"
           >
-            <Download className="h-3.5 w-3.5 text-zinc-400" />
+            <Download />
             <span>{t.expenses.exportCsv}</span>
           </button>
           <button
             type="button"
             onClick={() => setShowModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-medium text-white shadow-2xs hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200 transition-colors"
+            className="btn btn-primary"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus />
             <span>{t.expenses.addExpense}</span>
           </button>
         </div>
       </div>
 
-      {/* Unified Spend Summary & Stacked Distribution Bar */}
-      <div className="ss-animate-fade-up overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
-        <div className="grid grid-cols-1 divide-y divide-zinc-200/80 dark:divide-zinc-800 sm:grid-cols-3 sm:divide-y-0 sm:divide-x">
-          <div className="p-5">
-            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400 dark:text-zinc-500">
-              {t.expenses.totalThisMonth}
-            </span>
-            <p className="mt-2 tabular-nums text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
-              {formatMAD(totalThisMonth, locale)}
-            </p>
-          </div>
-          <div className="p-5">
-            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400 dark:text-zinc-500">
-              {t.expenses.totalAllTime}
-            </span>
-            <p className="mt-2 tabular-nums text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
-              {formatMAD(totalAllTime, locale)}
-            </p>
-          </div>
-          <div className="p-5">
-            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400 dark:text-zinc-500">
-              {t.expenses.receiptsCountLabel}
-            </span>
-            <p className="mt-2 tabular-nums text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
-              {buildingExpenses.filter((e) => e.receiptPhotoUrl).length}{" "}
-              <span className="text-xs font-normal text-zinc-400 dark:text-zinc-500">
-                / {buildingExpenses.length}
+      <Stats columns="grid-cols-2 sm:grid-cols-3">
+        <Stat label={t.expenses.totalThisMonth} value={formatMAD(totalThisMonth, locale)} />
+        <Stat label={t.expenses.totalAllTime} value={formatMAD(totalAllTime, locale)} />
+        <Stat
+          label={t.expenses.receiptsCountLabel}
+          value={
+            <>
+              {buildingExpenses.filter((e) => e.receiptPhotoUrl).length}
+              <span className="text-base font-normal text-muted"> / {buildingExpenses.length}</span>
+            </>
+          }
+        />
+      </Stats>
+
+      {totalAllTime > 0 && (
+        <ul className="grid gap-x-10 gap-y-3 text-sm sm:grid-cols-2">
+          {CATEGORIES.map((cat) => ({ cat, total: categoryTotals[cat].total }))
+            .filter((c) => c.total > 0)
+            .sort((a, b) => b.total - a.total)
+            .map(({ cat, total }) => (
+              <li key={cat} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-3">
+                <span className="truncate text-body">{t.expenses.categories[cat]}</span>
+                <span className="h-1 overflow-hidden rounded-full bg-subtle">
+                  <span
+                    className="block h-full rounded-full bg-ink"
+                    style={{ width: `${(total / totalAllTime) * 100}%` }}
+                  />
+                </span>
+                <span className="min-w-20 text-end font-medium text-ink tabular-nums">{formatMAD(total, locale)}</span>
+              </li>
+            ))}
+        </ul>
+      )}
+
+      {buildingExpenses.length === 0 ? (
+        <p className="border-y border-line py-12 text-center text-sm text-muted">{t.expenses.noExpenses}</p>
+      ) : (
+        <ul className="divide-y divide-line border-y border-line">
+          {buildingExpenses.map((exp) => (
+            <li key={exp.id} className="flex items-center gap-3 py-3 text-sm">
+              {exp.receiptPhotoUrl ? (
+                <button
+                  type="button"
+                  aria-label={`${t.expenses.viewPhoto} — ${exp.description}`}
+                  title={t.expenses.viewPhoto}
+                  onClick={() => setLightbox({ url: exp.receiptPhotoUrl!, caption: exp.description })}
+                  className="size-11 shrink-0 cursor-pointer overflow-hidden rounded-[10px] bg-subtle hover:opacity-75"
+                >
+                  <Image
+                    src={exp.receiptPhotoUrl}
+                    alt=""
+                    width={44}
+                    height={44}
+                    unoptimized
+                    className="size-full object-cover"
+                  />
+                </button>
+              ) : (
+                <span
+                  title={t.expenses.noPhoto}
+                  className="grid size-11 shrink-0 place-items-center rounded-[10px] bg-subtle text-muted"
+                >
+                  <Receipt className="size-4" />
+                  <span className="sr-only">{t.expenses.noPhoto}</span>
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="font-medium break-words text-ink">{exp.description}</p>
+                <p className="text-muted">
+                  {t.expenses.categories[exp.category]} ·{" "}
+                  <span className="whitespace-nowrap tabular-nums">{formatDateShort(exp.expenseDate, locale)}</span>
+                </p>
+              </div>
+              <span className="font-medium whitespace-nowrap text-ink tabular-nums">
+                {formatMAD(exp.amount, locale)}
               </span>
-            </p>
-          </div>
-        </div>
-
-        {/* Stacked Spend Breakdown Bar */}
-        <div className="border-t border-zinc-200/80 bg-zinc-50/40 p-5 dark:border-zinc-800 dark:bg-zinc-900/50">
-          <div className="flex h-2 w-full overflow-hidden rounded-full bg-zinc-200/70 gap-0.5 dark:bg-zinc-800">
-            {CATEGORIES.map((cat) => {
-              const total = categoryTotals[cat].total;
-              const pct =
-                totalAllTime > 0 ? (total / totalAllTime) * 100 : 0;
-              if (pct <= 0) return null;
-              return (
-                <div
-                  key={cat}
-                  className={`h-full transition-[width] duration-700 ease-out ${CATEGORY_COLORS[cat]}`}
-                  style={{ width: `${pct}%` }}
-                  title={`${t.expenses.categories[cat]}: ${formatMAD(total, locale)}`}
-                />
-              );
-            })}
-          </div>
-
-          <div className="mt-3.5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {CATEGORIES.map((cat) => {
-              const info = categoryTotals[cat];
-              return (
-                <div key={cat} className="flex flex-col">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`h-2 w-2 rounded-full ${CATEGORY_COLORS[cat]}`}
-                    />
-                    <span className="truncate text-xs text-zinc-500 dark:text-zinc-400">
-                      {t.expenses.categories[cat]}
-                    </span>
-                  </div>
-                  <span className="mt-0.5 tabular-nums text-xs font-semibold text-zinc-900 ps-3.5 dark:text-zinc-100">
-                    {formatMAD(info.total, locale)}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Expense Ledger Table */}
-      <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
-        {buildingExpenses.length === 0 ? (
-          <div className="p-12 text-center text-xs text-zinc-400 dark:text-zinc-500">
-            {t.expenses.noExpenses}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-start border-collapse">
-              <thead>
-                <tr className="border-b border-zinc-200/80 bg-zinc-50/50 text-[11px] font-medium uppercase tracking-[0.05em] text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-500">
-                  <th className="py-2.5 ps-4 pe-3 text-start">{t.expenses.colDate}</th>
-                  <th className="px-3 py-2.5 text-start">
-                    {t.expenses.descLabel}
-                  </th>
-                  <th className="px-3 py-2.5 text-start">
-                    {t.expenses.categoryLabel}
-                  </th>
-                  <th className="px-3 py-2.5 text-start">{t.expenses.colReceipt}</th>
-                  <th className="px-3 py-2.5 text-end">{t.expenses.colAmount}</th>
-                  <th className="py-2.5 ps-3 pe-4 text-end" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100 text-sm dark:divide-zinc-800/80">
-                {buildingExpenses.map((exp) => (
-                  <tr
-                    key={exp.id}
-                    className="transition-colors hover:bg-zinc-50/80 dark:hover:bg-zinc-900/50"
-                  >
-                    <td className="py-3 ps-4 pe-3 whitespace-nowrap tabular-nums text-xs text-zinc-500 dark:text-zinc-400">
-                      {formatDateShort(exp.expenseDate, locale)}
-                    </td>
-                    <td className="px-3 py-3 font-medium text-zinc-900 dark:text-zinc-100">
-                      {exp.description}
-                    </td>
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200/80 bg-zinc-50 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            CATEGORY_COLORS[exp.category]
-                          }`}
-                        />
-                        {t.expenses.categories[exp.category]}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      {exp.receiptPhotoUrl ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setLightbox({
-                              url: exp.receiptPhotoUrl!,
-                              caption: exp.description,
-                            })
-                          }
-                          className="inline-flex items-center gap-2 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                        >
-                          <Image
-                            src={exp.receiptPhotoUrl}
-                            alt={exp.description}
-                            width={18}
-                            height={18}
-                            unoptimized
-                            className="h-4 w-4 rounded-xs object-cover"
-                          />
-                          <span>{t.expenses.viewPhoto}</span>
-                          <Eye className="h-3 w-3 text-zinc-400" />
-                        </button>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-xs text-zinc-400 dark:text-zinc-500">
-                          <Receipt className="h-3.5 w-3.5" />
-                          {t.expenses.noPhoto}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3 py-3 text-end tabular-nums whitespace-nowrap font-semibold text-zinc-900 dark:text-zinc-100">
-                      -{formatMAD(exp.amount, locale)}
-                    </td>
-                    <td className="py-3 ps-3 pe-4 text-end whitespace-nowrap">
-                      {exp.id.startsWith("cx-") ? <ReverseShared id={exp.id} /> : <button
-                        type="button"
-                        onClick={() => {
-                          if (window.confirm(t.expenses.confirmDelete)) {
-                            deleteExpense(exp.id);
-                          }
-                        }}
-                        title={t.expenses.deleteExpense}
-                        aria-label={t.expenses.deleteExpense}
-                        className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-red-600 dark:hover:bg-zinc-800 dark:hover:text-red-400"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+              {exp.id.startsWith("cx-") ? (
+                <ReverseShared id={exp.id} />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(t.expenses.confirmDelete)) deleteExpense(exp.id);
+                  }}
+                  title={t.expenses.deleteExpense}
+                  aria-label={`${t.expenses.deleteExpense} — ${exp.description}`}
+                  className="btn btn-sm btn-icon btn-danger -me-2"
+                >
+                  <Trash2 />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {/* Add Expense Modal */}
       {showModal && (
@@ -334,17 +246,17 @@ export function ExpensesTab() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="expense-modal-title"
-          className="ss-animate-backdrop fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs"
+          className="ss-animate-backdrop dialog-back"
           onClick={() => setShowModal(false)}
         >
           <div
-            className="ss-animate-modal w-full max-w-lg overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+            className="dialog ss-animate-modal max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
+            <div className="flex items-center justify-between gap-3 px-5 pt-5">
               <h3
                 id="expense-modal-title"
-                className="text-sm font-semibold text-zinc-950 dark:text-zinc-100"
+                className="section-title"
               >
                 {t.expenses.addExpense}
               </h3>
@@ -352,43 +264,45 @@ export function ExpensesTab() {
                 type="button"
                 aria-label={t.payments.cancel}
                 onClick={() => setShowModal(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                className="btn btn-icon btn-ghost -me-2"
               >
-                <X className="h-4 w-4" />
+                <X />
               </button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4 p-5">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="expe-field-1" className="field-label">
                     {t.expenses.amountLabel} *
                   </label>
                   <input
+                    id="expe-field-1"
                     type="number"
                     min={1}
                     required
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     placeholder="450"
-                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 tabular-nums text-sm font-semibold text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+                    className="field tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label htmlFor="expe-field-2" className="field-label">
                     {t.expenses.dateLabel}
                   </label>
                   <input
+                    id="expe-field-2"
                     type="date"
                     value={expenseDate}
                     onChange={(e) => setExpenseDate(e.target.value)}
-                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+                    className="field"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label className="field-label">
                   {t.expenses.categoryLabel}
                 </label>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -397,11 +311,8 @@ export function ExpensesTab() {
                       key={cat}
                       type="button"
                       onClick={() => setCategory(cat)}
-                      className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
-                        category === cat
-                          ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-                          : "border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                      }`}
+                      aria-pressed={category === cat}
+                      className="choice"
                     >
                       {t.expenses.categories[cat]}
                     </button>
@@ -410,7 +321,7 @@ export function ExpensesTab() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label className="field-label">
                   {t.expenses.descLabel} *
                 </label>
                 <input
@@ -419,16 +330,16 @@ export function ExpensesTab() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder={t.expenses.descPlaceholder}
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+                  className="field"
                 />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label className="field-label">
                   {t.expenses.photoLabel}
                 </label>
-                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-4 text-xs font-medium text-zinc-600 hover:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:border-zinc-400">
-                  <Camera className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong p-4 text-sm font-medium text-body hover:border-ink">
+                  <Camera />
                   <span>{t.expenses.photoHint}</span>
                   <input
                     type="file"
@@ -439,12 +350,12 @@ export function ExpensesTab() {
                   />
                 </label>
                 {photoUrl && (
-                  <div className="mt-2 flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-800 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
+                  <div className="notice mt-2 flex items-center justify-between">
                     <span className="font-medium">{t.expenses.photoReady}</span>
                     <button
                       type="button"
                       onClick={() => setPhotoUrl(null)}
-                      className="font-medium text-red-600 hover:underline dark:text-red-400"
+                      className="font-medium text-bad hover:underline"
                     >
                       {t.expenses.removePhoto}
                     </button>
@@ -456,13 +367,13 @@ export function ExpensesTab() {
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="rounded-lg border border-zinc-200 px-3.5 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  className="btn btn-secondary"
                 >
                   {t.payments.cancel}
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                  className="btn btn-primary"
                 >
                   {t.expenses.saveExpense}
                 </button>

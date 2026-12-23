@@ -83,13 +83,13 @@ export function SubscriptionTab() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Header */}
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
+        <h1 className="page-title">
           {t.subscription.title}
         </h1>
-        <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+        <p className="page-hint">
           {t.subscription.subtitle}
         </p>
       </div>
@@ -97,21 +97,21 @@ export function SubscriptionTab() {
       {/* Pricing Cards — Restrained Linear / Stripe aesthetic */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {/* 30-Day Trial Card */}
-        <div className="flex flex-col justify-between rounded-xl border border-zinc-200/90 bg-white p-5 shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
+        <div className="card flex flex-col justify-between p-5">
           <div>
-            <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            <span className="text-sm text-body">
               {t.subscription.trialTierName}
             </span>
-            <p className="mt-2 tabular-nums text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
+            <p className="mt-2 text-3xl font-semibold tracking-tight text-ink">
               {t.subscription.trialTierPrice}
             </p>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1 text-sm text-muted">
               {t.subscription.trialTierLimit}
             </p>
           </div>
-          <div className="mt-6 border-t border-zinc-100 pt-3 text-xs dark:border-zinc-800">
+          <div className="mt-6 text-sm">
             {planAccess.mode === "active" ? (
-              <span className="font-medium text-emerald-700 dark:text-emerald-400">
+              <span className="font-medium text-good">
                 {isLifetimeExpiry(activeBuilding.planExpiresAt)
                   ? locale === "ar"
                     ? "مجاني مدى الحياة • VIP"
@@ -119,11 +119,11 @@ export function SubscriptionTab() {
                   : t.banners.activePlanTitle}
               </span>
             ) : planAccess.mode === "trial" ? (
-              <span className="font-medium text-amber-700 dark:text-amber-400">
+              <span className="font-medium text-warn">
                 {planAccess.daysRemaining} {t.banners.trialDaysLeft}
               </span>
             ) : (
-              <span className="font-medium text-red-600 dark:text-red-400">
+              <span className="font-medium text-bad">
                 {t.banners.expiredTitle}
               </span>
             )}
@@ -133,28 +133,28 @@ export function SubscriptionTab() {
         {/* Semi-Annual */}
         <div
           onClick={() => setSelectedPlan("semi_annual")}
-          className={`cursor-pointer flex flex-col justify-between rounded-xl border p-5 transition-all ${
+          className={`cursor-pointer flex flex-col justify-between rounded-2xl border p-5 ${
             selectedPlan === "semi_annual"
-              ? "border-zinc-900 bg-white ring-1 ring-zinc-900 dark:border-zinc-200 dark:bg-[#111113] dark:ring-zinc-200"
-              : "border-zinc-200/90 bg-white hover:border-zinc-300 dark:border-zinc-800 dark:bg-[#111113] dark:hover:border-zinc-700"
+              ? "border-ink bg-surface"
+              : "border-line bg-surface hover:border-line-strong"
           }`}
         >
           <div>
-            <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+            <span className="text-sm text-body">
               {t.subscription.semiAnnualName}
             </span>
             <div className="mt-2 flex items-baseline gap-1">
-              <span className="tabular-nums text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
+              <span className="text-3xl font-semibold tracking-tight text-ink tabular-nums">
                 {t.subscription.semiAnnualPrice}
               </span>
-              <span className="text-xs text-zinc-400 dark:text-zinc-500">
+              <span className="text-sm text-muted">
                 {t.subscription.semiAnnualPeriod}
               </span>
             </div>
-            <ul className="mt-4 space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
+            <ul className="mt-4 space-y-2 text-sm text-body">
               {t.subscription.featuresList.slice(0, 3).map((feat) => (
                 <li key={feat} className="flex items-start gap-2">
-                  <Check className="h-3.5 w-3.5 text-zinc-900 shrink-0 mt-0.5 dark:text-zinc-200" />
+                  <Check className="mt-0.5 size-4 shrink-0 text-muted" />
                   <span>{feat}</span>
                 </li>
               ))}
@@ -163,11 +163,8 @@ export function SubscriptionTab() {
           <button
             type="button"
             onClick={() => setSelectedPlan("semi_annual")}
-            className={`mt-6 w-full rounded-lg py-2 text-xs font-medium transition-colors ${
-              selectedPlan === "semi_annual"
-                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                : "border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-            }`}
+            aria-pressed={selectedPlan === "semi_annual"}
+            className="btn btn-secondary mt-6 w-full aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-on-ink"
           >
             {selectedPlan === "semi_annual"
               ? t.subscription.selectedPlan
@@ -178,36 +175,36 @@ export function SubscriptionTab() {
         {/* Annual Recommended */}
         <div
           onClick={() => setSelectedPlan("annual")}
-          className={`cursor-pointer flex flex-col justify-between rounded-xl border p-5 transition-all ${
+          className={`cursor-pointer flex flex-col justify-between rounded-2xl border p-5 ${
             selectedPlan === "annual"
-              ? "border-zinc-900 bg-white ring-1 ring-zinc-900 dark:border-zinc-200 dark:bg-[#111113] dark:ring-zinc-200"
-              : "border-zinc-200/90 bg-white hover:border-zinc-300 dark:border-zinc-800 dark:bg-[#111113] dark:hover:border-zinc-700"
+              ? "border-ink bg-surface"
+              : "border-line bg-surface hover:border-line-strong"
           }`}
         >
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+              <span className="text-sm text-body">
                 {t.subscription.annualName}
               </span>
-              <span className="rounded-md bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-950">
+              <span className="tag">
                 {t.subscription.recommendedBadge}
               </span>
             </div>
             <div className="mt-2 flex items-baseline gap-1">
-              <span className="tabular-nums text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
+              <span className="text-3xl font-semibold tracking-tight text-ink tabular-nums">
                 {t.subscription.annualPrice}
               </span>
-              <span className="text-xs text-zinc-400 dark:text-zinc-500">
+              <span className="text-sm text-muted">
                 {t.subscription.annualPeriod}
               </span>
             </div>
-            <p className="mt-1 text-xs text-emerald-700 font-medium dark:text-emerald-400">
+            <p className="mt-1 text-sm text-muted">
               {t.subscription.perAptNote}
             </p>
-            <ul className="mt-4 space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
+            <ul className="mt-4 space-y-2 text-sm text-body">
               {t.subscription.featuresList.map((feat) => (
                 <li key={feat} className="flex items-start gap-2">
-                  <Check className="h-3.5 w-3.5 text-zinc-900 shrink-0 mt-0.5 dark:text-zinc-200" />
+                  <Check className="mt-0.5 size-4 shrink-0 text-muted" />
                   <span>{feat}</span>
                 </li>
               ))}
@@ -216,11 +213,8 @@ export function SubscriptionTab() {
           <button
             type="button"
             onClick={() => setSelectedPlan("annual")}
-            className={`mt-6 w-full rounded-lg py-2 text-xs font-medium transition-colors ${
-              selectedPlan === "annual"
-                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                : "border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-            }`}
+            aria-pressed={selectedPlan === "annual"}
+            className="btn btn-secondary mt-6 w-full aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-on-ink"
           >
             {selectedPlan === "annual"
               ? t.subscription.selectedPlan
@@ -230,36 +224,28 @@ export function SubscriptionTab() {
       </div>
 
       {/* Moroccan Payment Box: Virement / CashPlus */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="rounded-xl border border-zinc-200/90 bg-white p-6 shadow-2xs dark:border-zinc-800 dark:bg-[#111113] lg:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-4 dark:border-zinc-800">
-            <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="section-title">
               {t.subscription.paymentTitle} —{" "}
-              <span className="tabular-nums text-zinc-900 dark:text-zinc-100">
+              <span className="tabular-nums text-ink">
                 {formatMAD(PLANS[selectedPlan].priceMAD, locale)}
               </span>
             </h2>
 
-            <div className="inline-flex rounded-lg border border-zinc-200/90 bg-zinc-100/80 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="seg">
               <button
                 type="button"
                 onClick={() => setChannel("virement")}
-                className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-                  channel === "virement"
-                    ? "bg-white text-zinc-950 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
-                    : "text-zinc-500 dark:text-zinc-400"
-                }`}
+                aria-pressed={channel === "virement"}
               >
                 {t.subscription.tabVirement}
               </button>
               <button
                 type="button"
                 onClick={() => setChannel("cashplus")}
-                className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-                  channel === "cashplus"
-                    ? "bg-white text-zinc-950 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
-                    : "text-zinc-500 dark:text-zinc-400"
-                }`}
+                aria-pressed={channel === "cashplus"}
               >
                 {t.subscription.tabCashplus}
               </button>
@@ -267,68 +253,68 @@ export function SubscriptionTab() {
           </div>
 
           {channel === "virement" ? (
-            <div className="mt-4 space-y-2.5 rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-4 text-xs dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="mt-4 space-y-2.5 rounded-2xl bg-subtle p-4 text-sm">
               <div className="flex flex-wrap justify-between gap-2">
-                <span className="text-zinc-500 dark:text-zinc-400">
+                <span className="text-muted">
                   {t.subscription.bankNameLabel}
                 </span>
-                <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                <span className="font-medium text-ink">
                   {FOUNDER_BANK_NAME}
                 </span>
               </div>
               <div className="flex flex-wrap justify-between gap-2">
-                <span className="text-zinc-500 dark:text-zinc-400">
+                <span className="text-muted">
                   {t.subscription.holderLabel}
                 </span>
-                <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                <span className="font-medium text-ink">
                   {FOUNDER_ACCOUNT_HOLDER}
                 </span>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200/70 pt-2.5 dark:border-zinc-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
                 <div>
-                  <span className="block text-zinc-400 dark:text-zinc-500">
+                  <span className="block text-muted">
                     {t.subscription.ribLabel}
                   </span>
-                  <span className="font-mono text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+                  <span className="tabular-nums text-sm font-semibold text-ink">
                     {FOUNDER_RIB}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleCopy(FOUNDER_RIB)}
-                  className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  className="btn btn-sm btn-secondary"
                 >
-                  <Copy className="h-3 w-3" />
+                  <Copy />
                   {t.subscription.copyRib}
                 </button>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200/70 pt-2.5 dark:border-zinc-800">
-                <span className="text-zinc-500 dark:text-zinc-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
+                <span className="text-muted">
                   {t.subscription.refLabel}
                 </span>
-                <span className="rounded-md border border-zinc-300 bg-white px-2 py-0.5 font-mono text-xs font-semibold text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
+                <span className="font-semibold text-ink tabular-nums">
                   {referenceCode}
                 </span>
               </div>
             </div>
           ) : (
-            <div className="mt-4 space-y-2.5 rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-4 text-xs dark:border-zinc-800 dark:bg-zinc-950">
-              <p className="text-zinc-600 dark:text-zinc-400">
+            <div className="mt-4 space-y-2.5 rounded-2xl bg-subtle p-4 text-sm">
+              <p className="text-body">
                 {t.subscription.cashplusInstructions}
               </p>
-              <div className="flex flex-wrap justify-between gap-2 border-t border-zinc-200/70 pt-2.5 dark:border-zinc-800">
-                <span className="text-zinc-500 dark:text-zinc-400">
+              <div className="flex flex-wrap justify-between gap-2 border-t border-line pt-2.5">
+                <span className="text-muted">
                   {t.subscription.cashplusRecipient}
                 </span>
-                <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                <span className="font-medium text-ink">
                   {FOUNDER_CASHPLUS_NAME}
                 </span>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-zinc-500 dark:text-zinc-400">
+                <span className="text-muted">
                   {t.subscription.refLabel}
                 </span>
-                <span className="rounded-md border border-zinc-300 bg-white px-2 py-0.5 font-mono text-xs font-semibold text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
+                <span className="font-semibold text-ink tabular-nums">
                   {referenceCode}
                 </span>
               </div>
@@ -337,11 +323,11 @@ export function SubscriptionTab() {
 
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <label className="field-label">
                 {t.subscription.proofLabel}
               </label>
-              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-3 text-xs font-medium text-zinc-600 hover:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:border-zinc-400">
-                <Camera className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong p-4 text-sm font-medium text-body hover:border-ink">
+                <Camera />
                 <span>
                   {proofUrl ? t.expenses.photoReady : t.expenses.photoHint}
                 </span>
@@ -355,7 +341,7 @@ export function SubscriptionTab() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <label className="field-label">
                 {t.subscription.noteLabel}
               </label>
               <input
@@ -363,15 +349,15 @@ export function SubscriptionTab() {
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder={t.subscription.notePlaceholder}
-                className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+                className="field"
               />
             </div>
 
             <button
               type="submit"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-900 px-5 py-2.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200 transition-colors"
+              className="btn btn-primary w-full"
             >
-              <MessageCircle className="h-4 w-4" />
+              <MessageCircle />
               {t.subscription.submitBtn}
             </button>
           </form>
@@ -380,40 +366,40 @@ export function SubscriptionTab() {
         {/* Request History */}
         <div className="space-y-4">
           {buildingRequests.length > 0 && (
-            <div className="rounded-xl border border-zinc-200/90 bg-white p-5 shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
-              <h3 className="mb-3 text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400 dark:text-zinc-500">
+            <section>
+              <h2 className="section-title mb-3">
                 {t.subscription.requestsHistory}
-              </h3>
-              <div className="space-y-2">
+              </h2>
+              <div className="divide-y divide-line border-y border-line">
                 {buildingRequests.map((req) => (
                   <div
                     key={req.id}
-                    className="flex items-center justify-between rounded-lg border border-zinc-100 bg-zinc-50/70 px-3 py-2 text-xs dark:border-zinc-800 dark:bg-zinc-950"
+                    className="flex items-center justify-between gap-3 py-3 text-sm"
                   >
                     <div>
-                      <p className="tabular-nums font-medium text-zinc-900 dark:text-zinc-100">
+                      <p className="tabular-nums font-medium text-ink">
                         {formatMAD(req.amountMAD, locale)} • {req.referenceCode}
                       </p>
-                      <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
+                      <p className="text-xs text-muted">
                         {formatDateShort(req.createdAt, locale)}
                       </p>
                     </div>
                     <span
-                      className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                      className={`inline-flex items-center gap-1 text-xs font-medium ${
                         req.status === "approved"
-                          ? "text-emerald-700 dark:text-emerald-400"
+                          ? "text-good"
                           : req.status === "rejected"
-                          ? "text-red-600 dark:text-red-400"
-                          : "text-amber-700 dark:text-amber-400"
+                          ? "text-bad"
+                          : "text-warn"
                       }`}
                     >
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${
                           req.status === "approved"
-                            ? "bg-emerald-600 dark:bg-emerald-400"
+                            ? "bg-good"
                             : req.status === "rejected"
-                            ? "bg-red-500"
-                            : "bg-amber-500"
+                            ? "bg-bad"
+                            : "bg-warn"
                         }`}
                       />
                       {req.status === "approved"
@@ -425,7 +411,7 @@ export function SubscriptionTab() {
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
           )}
         </div>
       </div>

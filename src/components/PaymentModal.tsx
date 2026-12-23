@@ -90,32 +90,26 @@ export function PaymentModal({
     if (saved) onClose();
   };
 
-  const choiceClass = (active: boolean) =>
-    `rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-      active
-        ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-        : "border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-    }`;
-  const labelClass = "mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300";
+  const labelClass = "field-label";
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="payment-modal-title"
-      className="ss-animate-backdrop fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs"
+      className="ss-animate-backdrop dialog-back"
       onClick={onClose}
     >
       <div
-        className="ss-animate-modal max-h-full w-full max-w-md overflow-y-auto rounded-xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        className="dialog ss-animate-modal max-w-md"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
+        <div className="flex items-center justify-between gap-3 px-5 pt-5">
           <div>
-            <h3 id="payment-modal-title" className="text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+            <h3 id="payment-modal-title" className="section-title">
               {t.payments.modalTitle}
             </h3>
-            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="mt-0.5 text-sm text-muted">
               {apt.unitLabel} — {apt.residentName || "—"} ({formatMonthLabel(monthKey, locale)})
             </p>
           </div>
@@ -123,15 +117,15 @@ export function PaymentModal({
             type="button"
             aria-label={t.payments.cancel}
             onClick={onClose}
-            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            className="btn btn-icon btn-ghost -me-2"
           >
-            <X className="h-4 w-4" />
+            <X />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
           {target.payments.length > 0 && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+            <p className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">
               {t.payments.alreadyPaidHint
                 .replace("{paid}", formatMAD(target.paid, locale))
                 .replace("{due}", formatMAD(target.due, locale))}
@@ -152,7 +146,7 @@ export function PaymentModal({
                   type="button"
                   aria-pressed={period === preset.count}
                   onClick={() => setPeriod(preset.count)}
-                  className={choiceClass(period === preset.count)}
+                  className="choice"
                 >
                   {preset.label}
                 </button>
@@ -162,11 +156,7 @@ export function PaymentModal({
                   type="button"
                   aria-pressed={period === "arrears"}
                   onClick={() => setPeriod("arrears")}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                    period === "arrears"
-                      ? "border-emerald-700 bg-emerald-700 text-white"
-                      : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300"
-                  }`}
+                  className="choice"
                 >
                   {t.payments.payAllArrears} ({unpaidMonths.length})
                 </button>
@@ -174,17 +164,17 @@ export function PaymentModal({
             </div>
           </div>
 
-          <div className="rounded-lg border border-zinc-200/80 bg-zinc-50 px-3.5 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-950">
+          <div className="notice">
             <div className="flex items-center justify-between">
-              <span className="font-medium text-zinc-500 dark:text-zinc-400">
+              <span className="font-medium text-muted">
                 {t.payments.totalLabel} ({months.length} {t.payments.monthsLabel})
               </span>
-              <span className="tabular-nums text-sm font-bold text-zinc-950 dark:text-zinc-100">
+              <span className="tabular-nums text-sm font-semibold text-ink">
                 {formatMAD(due, locale)}
               </span>
             </div>
             {months.length > 1 && (
-              <ul className="mt-2 max-h-28 space-y-1 overflow-y-auto border-t border-zinc-200/80 pt-2 text-[11px] text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+              <ul className="mt-2 max-h-28 space-y-1 overflow-y-auto border-t border-line pt-2 text-xs text-muted">
                 {months.map((m) => {
                   const part = parts.find((p) => p.monthKey === m.monthKey)?.amount ?? 0;
                   const stillDue = roundMoney(m.remaining - part);
@@ -194,7 +184,7 @@ export function PaymentModal({
                       <span className="tabular-nums">
                         {part > 0 ? formatMAD(part, locale) : "—"}
                         {stillDue > 0 && (
-                          <span className="text-amber-700 dark:text-amber-400">
+                          <span className="text-warn">
                             {" "}
                             ({t.payments.leftToPay.replace("{amount}", formatMAD(stillDue, locale))})
                           </span>
@@ -220,10 +210,10 @@ export function PaymentModal({
               required
               value={typedAmount ?? (due || "")}
               onChange={(e) => setTypedAmount(e.target.value)}
-              className="w-full rounded-lg border border-zinc-200 px-3 py-2 tabular-nums text-sm font-semibold text-zinc-950 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className="field tabular-nums"
             />
             {amount > 0 && left !== 0 && (
-              <p role="status" className="mt-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+              <p role="status" className="mt-1.5 text-xs font-medium text-warn">
                 {(left > 0 ? t.payments.partialHint : t.payments.excessHint).replace(
                   "{amount}",
                   formatMAD(Math.abs(left), locale)
@@ -241,7 +231,7 @@ export function PaymentModal({
                   type="button"
                   aria-pressed={method === m}
                   onClick={() => setMethod(m)}
-                  className={choiceClass(method === m)}
+                  className="choice"
                 >
                   {t.payments.methods[m]}
                 </button>
@@ -259,7 +249,7 @@ export function PaymentModal({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={t.payments.notePlaceholder}
-              className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className="field"
             />
           </div>
 
@@ -267,14 +257,14 @@ export function PaymentModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-zinc-200 px-3.5 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              className="btn btn-secondary"
             >
               {t.payments.cancel}
             </button>
             <button
               type="submit"
               disabled={submitting || !canSave}
-              className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+              className="btn btn-primary"
             >
               {t.payments.confirmPayment}
             </button>

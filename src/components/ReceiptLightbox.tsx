@@ -31,36 +31,36 @@ export function ReceiptLightbox({
 
   return (
     <div
-      className="ss-animate-backdrop fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/75 p-4 backdrop-blur-xs"
+      className="ss-animate-backdrop dialog-back"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
     >
       <div
-        className="ss-animate-modal relative max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        className="dialog ss-animate-modal max-w-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
-          <p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+        <div className="flex items-center justify-between gap-3 py-3 ps-5 pe-3">
+          <p className="section-title truncate">
             {caption || t.expenses.viewPhoto}
           </p>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+            aria-label={t.common.close}
+            className="btn btn-icon btn-ghost"
           >
-            <X className="h-3.5 w-3.5" />
-            <span>{t.common.close}</span>
+            <X />
           </button>
         </div>
-        <div className="flex max-h-[78vh] items-center justify-center overflow-auto bg-zinc-50 p-4 dark:bg-zinc-950">
+        <div className="flex max-h-[78vh] items-center justify-center overflow-auto p-4 pt-0">
           <Image
             src={imageUrl}
             alt={caption || "Receipt"}
             width={720}
             height={520}
             unoptimized
-            className="h-auto max-h-[72vh] w-auto rounded-lg border border-zinc-200 object-contain shadow-2xs dark:border-zinc-800"
+            className="h-auto max-h-[72vh] w-auto rounded-xl object-contain"
           />
         </div>
       </div>

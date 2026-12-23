@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
+  Check,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -35,6 +36,9 @@ import {
   buildWhatsAppUrl,
 } from "@/lib/whatsapp";
 import type { Apartment, Payment, WhatsAppLang } from "@/lib/types";
+
+const PREVIOUS = { fr: "Précédent", ar: "السابق", en: "Previous" };
+const NEXT = { fr: "Suivant", ar: "التالي", en: "Next" };
 
 export function PaymentsTab() {
   const router = useRouter();
@@ -166,594 +170,432 @@ export function PaymentsTab() {
     if (window.confirm(`${t.payments.confirmUndo}\n${details}`)) cancelPayment(payment.id);
   };
 
+  const step = viewMode === "matrix" ? 12 : 1;
+  const unitName = (apt: Apartment) => (
+    <>
+      <div className="font-medium text-ink">{apt.unitLabel}</div>
+      <div className="truncate text-muted">{apt.residentName || "—"}</div>
+    </>
+  );
+
   return (
     <div className="space-y-6">
-      {/* Page Title, View Switcher & Month Stepper */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
-            {t.payments.title}
-          </h1>
-          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-            <bdi className="font-medium">{activeBuilding.name}</bdi>
-            <span>•</span>
-            <span className="tabular-nums">
-              {summary.totalActiveUnits} {t.header.lotActivePlural}
-            </span>
+          <h1 className="page-title">{t.payments.title}</h1>
+          <p className="page-hint">
+            <bdi>{activeBuilding.name}</bdi> · <span className="tabular-nums">{summary.totalActiveUnits}</span>{" "}
+            {t.header.lotActivePlural}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center gap-1 max-sm:w-full max-sm:justify-between">
           <button
             type="button"
-            onClick={() =>
-              exportPaymentsCsv(
-                activeBuilding,
-                buildingApartments,
-                buildingPayments,
-                locale
-              )
-            }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            onClick={() => setSelectedMonthKey(shiftMonthKey(selectedMonthKey, -step))}
+            className="btn btn-icon btn-secondary"
+            aria-label={PREVIOUS[locale]}
           >
-            <Download className="h-3.5 w-3.5 text-zinc-400" />
-            <span className="hidden sm:inline">{t.payments.exportCsv}</span>
+            <ChevronLeft className="rtl:rotate-180" />
           </button>
-
-          {/* Monthly vs 12-Month Matrix View Switcher */}
-          <div className="inline-flex rounded-lg border border-zinc-200/90 bg-zinc-100/80 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
-            <button
-              type="button"
-              onClick={() => setViewMode("monthly")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                viewMode === "monthly"
-                  ? "bg-white text-zinc-950 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
-                  : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400"
-              }`}
-            >
-              <CalendarDays className="h-3.5 w-3.5" />
-              <span>{t.payments.viewMonthly}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("matrix")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                viewMode === "matrix"
-                  ? "bg-white text-zinc-950 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
-                  : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400"
-              }`}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              <span>{t.payments.viewMatrix}</span>
-            </button>
-          </div>
-
-          {/* Month / Year Navigator */}
-          <div className="inline-flex items-center rounded-lg border border-zinc-200/90 bg-white p-0.5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
-            <button
-              type="button"
-              onClick={() =>
-                setSelectedMonthKey(
-                  shiftMonthKey(selectedMonthKey, viewMode === "matrix" ? -12 : -1)
-                )
-              }
-              className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 transition-colors"
-              aria-label="Previous"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="min-w-28 px-3 text-center text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-              {viewMode === "matrix"
-                ? selectedYear
-                : formatMonthLabel(selectedMonthKey, locale)}
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                setSelectedMonthKey(
-                  shiftMonthKey(selectedMonthKey, viewMode === "matrix" ? 12 : 1)
-                )
-              }
-              className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 transition-colors"
-              aria-label="Next"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Unified Financial Metrics Ledger Strip */}
-      <div className="ss-animate-fade-up grid grid-cols-1 divide-y divide-zinc-200/80 overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-2xs dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#111113] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-        <div className="p-5">
-          <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400 dark:text-zinc-500">
-            {t.kpi.treasuryBalance}
+          <span className="min-w-36 text-center text-base font-medium text-ink tabular-nums">
+            {viewMode === "matrix" ? selectedYear : formatMonthLabel(selectedMonthKey, locale)}
           </span>
-          <p className="mt-2 tabular-nums text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
-            {formatMAD(summary.currentBalance, locale)}
-          </p>
-          <p className="mt-1.5 tabular-nums text-xs text-zinc-400 dark:text-zinc-500">
-            {t.kpi.openingShort} : {formatMAD(summary.openingBalance, locale)}
-          </p>
-        </div>
-
-        <div className="p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400 dark:text-zinc-500">
-              {t.kpi.collectedMonth}
-            </span>
-            <span className="tabular-nums text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-              {collectionPct}%
-            </span>
-          </div>
-          <p className="mt-2 tabular-nums text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
-            {formatMAD(summary.monthCollected, locale)}
-          </p>
-          <div className="mt-2.5 flex items-center gap-2">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-              <div
-                className="h-full rounded-full bg-emerald-600 transition-all duration-300"
-                style={{ width: `${collectionPct}%` }}
-              />
-            </div>
-            <span className="tabular-nums text-[11px] text-zinc-500 dark:text-zinc-400">
-              {summary.paidCount}/{summary.totalActiveUnits}
-            </span>
-          </div>
-        </div>
-
-        <div className="p-5">
-          <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400 dark:text-zinc-500">
-            {t.kpi.expensesMonth}
-          </span>
-          <p className="mt-2 tabular-nums text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
-            {formatMAD(summary.monthExpensesTotal, locale)}
-          </p>
-          <p className="mt-1.5 tabular-nums text-xs text-zinc-400 dark:text-zinc-500">
-            {t.expenses.totalAllTime} :{" "}
-            {formatMAD(summary.totalExpensesAllTime, locale)}
-          </p>
-        </div>
-
-        <div className="p-5">
-          <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400 dark:text-zinc-500">
-            {t.kpi.cumulativeArrears}
-          </span>
-          <p
-            className={`mt-2 tabular-nums text-2xl font-semibold tracking-tight ${
-              summary.totalArrears > 0
-                ? "text-red-600 dark:text-red-400"
-                : "text-zinc-950 dark:text-zinc-100"
-            }`}
+          <button
+            type="button"
+            onClick={() => setSelectedMonthKey(shiftMonthKey(selectedMonthKey, step))}
+            className="btn btn-icon btn-secondary"
+            aria-label={NEXT[locale]}
           >
-            {formatMAD(summary.totalArrears, locale)}
-          </p>
-          <p className="mt-1.5 text-xs text-zinc-400 dark:text-zinc-500">
-            {t.kpi.arrearsHint}
-          </p>
+            <ChevronRight className="rtl:rotate-180" />
+          </button>
         </div>
       </div>
 
-      {/* Main Ledger Container */}
-      <div className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
-        {/* Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 bg-zinc-50/50 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900/50">
-          {viewMode === "monthly" ? (
-            <div className="inline-flex items-center rounded-lg border border-zinc-200/80 bg-zinc-100/80 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+      {/* The balance first, then the month's three figures */}
+      <dl className="grid grid-cols-3 gap-x-4 gap-y-5 border-y border-line py-5 lg:grid-cols-4 lg:gap-x-8">
+        <div className="col-span-3 lg:col-span-1">
+          <dt className="stat-label">{t.kpi.treasuryBalance}</dt>
+          <dd className="mt-1 text-3xl font-semibold tracking-tight text-ink tabular-nums">
+            {formatMAD(summary.currentBalance, locale)}
+          </dd>
+          <dd className="mt-1 text-sm text-muted tabular-nums">
+            {t.kpi.openingShort} : {formatMAD(summary.openingBalance, locale)}
+          </dd>
+        </div>
+
+        <div>
+          <dt className="stat-label max-sm:text-xs">{t.kpi.collectedMonth}</dt>
+          <dd className="stat-value max-sm:text-base">{formatMAD(summary.monthCollected, locale)}</dd>
+          <dd className="mt-2 flex items-center gap-2 text-xs text-muted tabular-nums sm:text-sm">
+            <span className="h-1 min-w-6 flex-1 overflow-hidden rounded-full bg-subtle sm:max-w-28">
+              <span className="block h-full rounded-full bg-good" style={{ width: `${collectionPct}%` }} />
+            </span>
+            {collectionPct}%
+          </dd>
+        </div>
+
+        <div>
+          <dt className="stat-label max-sm:text-xs">{t.kpi.expensesMonth}</dt>
+          <dd className="stat-value max-sm:text-base">{formatMAD(summary.monthExpensesTotal, locale)}</dd>
+          <dd className="mt-1 text-sm text-muted tabular-nums max-sm:hidden">
+            {t.expenses.totalAllTime} : {formatMAD(summary.totalExpensesAllTime, locale)}
+          </dd>
+        </div>
+
+        <div>
+          <dt className="stat-label max-sm:text-xs">{t.kpi.cumulativeArrears}</dt>
+          <dd className={`stat-value max-sm:text-base ${summary.totalArrears > 0 ? "!text-bad" : ""}`}>
+            {formatMAD(summary.totalArrears, locale)}
+          </dd>
+          <dd className="mt-1 text-sm text-muted max-sm:hidden">{t.kpi.arrearsHint}</dd>
+        </div>
+      </dl>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative order-1 w-full sm:order-2 sm:w-64">
+          <Search className="pointer-events-none absolute start-3 top-3.5 size-4 text-muted sm:top-3" />
+          <input
+            type="search"
+            aria-label={t.payments.searchPlaceholder}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t.payments.searchPlaceholder}
+            className="field ps-9"
+          />
+        </div>
+
+        <div className="order-2 flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 sm:order-1 sm:justify-start">
+          {viewMode === "monthly" && (
+            <div className="seg">
               {(
                 [
-                  {
-                    id: "all",
-                    label: t.payments.filterAll,
-                    count: activeApartments.length,
-                  },
-                  {
-                    id: "paid",
-                    label: t.payments.filterPaid,
-                    count: summary.paidCount,
-                  },
-                  {
-                    id: "unpaid",
-                    label: t.payments.filterUnpaid,
-                    count: unpaidCount,
-                  },
+                  { id: "all", label: t.payments.filterAll, count: activeApartments.length },
+                  { id: "paid", label: t.payments.filterPaid, count: summary.paidCount },
+                  { id: "unpaid", label: t.payments.filterUnpaid, count: unpaidCount },
                 ] as const
               ).map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setFilter(f.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                    filter === f.id
-                      ? "bg-white text-zinc-950 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
-                      : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400"
-                  }`}
-                >
-                  <span>{f.label}</span>
-                  <span
-                    className={`tabular-nums rounded-xs px-1 text-[10px] ${
-                      filter === f.id
-                        ? "bg-zinc-100 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-200"
-                        : "text-zinc-400 dark:text-zinc-500"
-                    }`}
-                  >
-                    {f.count}
-                  </span>
+                <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+                  {f.label}
+                  <span className="text-xs text-muted tabular-nums">{f.count}</span>
                 </button>
               ))}
             </div>
-          ) : (
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              {t.payments.matrixHint}
-            </p>
           )}
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative min-w-52 sm:w-64">
-              <Search className="pointer-events-none absolute start-2.5 top-2 h-3.5 w-3.5 text-zinc-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t.payments.searchPlaceholder}
-                className="w-full rounded-lg border border-zinc-200/90 bg-white ps-8 pe-3 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
-              />
-            </div>
-
-            <div className="inline-flex items-center rounded-lg border border-zinc-200/80 bg-white p-0.5 dark:border-zinc-700 dark:bg-zinc-950">
-              <span className="px-2 text-[11px] font-medium text-zinc-400 hidden sm:inline">
-                WA:
-              </span>
-              {(
-                [
-                  { id: "darija", label: t.payments.waDarija },
-                  { id: "fr", label: "FR" },
-                  { id: "ar", label: "ع" },
-                ] as { id: WhatsAppLang; label: string }[]
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setWhatsappLang(opt.id)}
-                  className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
-                    whatsappLang === opt.id
-                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                      : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+          <div className="seg">
+            {(
+              [
+                { id: "monthly", label: t.payments.viewMonthly, Icon: CalendarDays },
+                { id: "matrix", label: t.payments.viewMatrix, Icon: LayoutGrid },
+              ] as const
+            ).map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={viewMode === id}
+                aria-label={label}
+                title={label}
+                onClick={() => setViewMode(id)}
+              >
+                <Icon className="size-4" />
+              </button>
+            ))}
           </div>
         </div>
+      </div>
 
-        {/* Content: Monthly Table OR Annual 12-Month Matrix */}
-        {rows.length === 0 ? (
-          <div className="p-12 text-center text-xs text-zinc-400">
-            {t.payments.noResults}
-          </div>
-        ) : viewMode === "matrix" ? (
-          <div key="matrix" className="ss-animate-tab overflow-x-auto">
-            <table className="w-full text-start border-collapse">
-              <thead>
-                <tr className="border-b border-zinc-200/80 bg-zinc-50/40 text-[11px] font-medium uppercase tracking-[0.04em] text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900/40 dark:text-zinc-500">
-                  <th className="py-2.5 ps-4 pe-3 text-start sticky start-0 bg-zinc-50 dark:bg-zinc-900">
-                    {t.report.unitCol}
-                  </th>
-                  {t.monthsShort.map((label, idx) => (
-                    <th key={label} className="px-1.5 py-2.5 text-center">
-                      <span
-                        className={
-                          yearMonthKeys[idx] === selectedMonthKey
-                            ? "text-zinc-950 font-bold underline dark:text-zinc-100"
-                            : ""
-                        }
-                      >
-                        {label}
-                      </span>
-                    </th>
-                  ))}
-                  <th className="py-2.5 ps-3 pe-4 text-end">
-                    {t.report.amountOwedCol}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100 text-xs dark:divide-zinc-800/80">
-                {rows.map(({ apt, payments, arrears }) => (
-                  <tr
-                    key={apt.id}
-                    className="hover:bg-zinc-50/80 dark:hover:bg-zinc-900/50"
+      {viewMode === "matrix" && <p className="text-sm text-muted">{t.payments.matrixHint}</p>}
+
+      {rows.length === 0 ? (
+        <p className="border-y border-line py-12 text-center text-sm text-muted">{t.payments.noResults}</p>
+      ) : viewMode === "matrix" ? (
+        <div key="matrix" className="ss-animate-tab -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <table className="w-full border-collapse text-sm">
+            <thead className="table-head">
+              <tr>
+                <th className="sticky start-0 bg-canvas py-3 pe-3 text-start">{t.report.unitCol}</th>
+                {t.monthsShort.map((label, idx) => (
+                  <th
+                    key={label}
+                    className={`px-1 py-3 text-center ${
+                      yearMonthKeys[idx] === selectedMonthKey ? "!font-semibold text-ink" : ""
+                    }`}
                   >
-                    <td className="py-2.5 ps-4 pe-3 whitespace-nowrap sticky start-0 bg-white dark:bg-[#111113]">
-                      <div className="font-semibold text-zinc-900 dark:text-zinc-100">
-                        {apt.unitLabel}
-                      </div>
-                      <div className="max-w-32 truncate text-[11px] text-zinc-400">
-                        {apt.residentName || "—"}
-                      </div>
-                    </td>
-
-                    {yearMonthKeys.map((mk) => {
-                      const cell = getMonthBalance(apt, payments, mk);
-                      const cellPayment = isMonthSettled(cell) ? cell.payments.at(-1) : undefined;
-                      const isPartial = !cellPayment && cell.payments.length > 0;
-                      const cellTitle = isPartial
-                        ? `${formatMonthLabel(mk, locale)} — ${t.payments.leftToPay.replace("{amount}", formatMAD(cell.remaining, locale))}`
-                        : formatMonthLabel(mk, locale);
-                      const isBeforeStart = mk < activeBuilding.startMonth;
-                      return (
-                        <td key={mk} className="px-1 py-2 text-center">
-                          {cellPayment ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                router.push(`/receipt/${cellPayment.id}`)
-                              }
-                              title={`${formatMonthLabel(mk, locale)} — ${cellPayment.receiptNumber}`}
-                              className="mx-auto flex h-7 w-7 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 dark:bg-emerald-500/20 dark:text-emerald-400"
-                            >
-                              <span className="h-2 w-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setPaying({ apt, monthKey: mk })}
-                              title={cellTitle}
-                              aria-label={`${apt.unitLabel} — ${cellTitle}`}
-                              className={`mx-auto flex h-7 w-7 items-center justify-center rounded-md border text-[11px] transition-colors ${
-                                isPartial
-                                  ? "border-amber-300 bg-amber-100/70 text-amber-700 hover:border-amber-600 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-400"
-                                  : isBeforeStart
-                                  ? "border-transparent text-zinc-300 hover:border-zinc-300 dark:text-zinc-700"
-                                  : "border-zinc-200/80 bg-zinc-50 text-zinc-400 hover:border-zinc-900 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-500 dark:hover:border-zinc-400 dark:hover:text-zinc-100"
-                              }`}
-                            >
-                              {isPartial ? "½" : "—"}
-                            </button>
-                          )}
-                        </td>
-                      );
-                    })}
-
-                    <td className="py-2.5 ps-3 pe-4 text-end tabular-nums whitespace-nowrap font-semibold">
-                      {arrears.totalOwed > 0 ? (
-                        <span className="text-red-600 dark:text-red-400">
-                          {formatMAD(arrears.totalOwed, locale)}
-                        </span>
-                      ) : (
-                        <span className="text-emerald-700 dark:text-emerald-400">
-                          0
-                        </span>
-                      )}
-                    </td>
-                  </tr>
+                    {label}
+                  </th>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div key="monthly" className="ss-animate-tab overflow-x-auto">
-            <table className="w-full text-start border-collapse">
-              <thead>
-                <tr className="border-b border-zinc-200/80 bg-zinc-50/40 text-[11px] font-medium uppercase tracking-[0.05em] text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900/40 dark:text-zinc-500">
-                  <th className="py-2.5 ps-4 pe-3 text-start">
-                    {t.report.unitCol}
-                  </th>
-                  <th className="px-3 py-2.5 text-start">
-                    {t.report.residentCol}
-                  </th>
-                  <th className="px-3 py-2.5 text-end">{t.payments.colFee}</th>
-                  <th className="px-3 py-2.5 text-start">{t.payments.colStatus}</th>
-                  <th className="py-2.5 ps-3 pe-4 text-end">{t.payments.colActions}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100 text-sm dark:divide-zinc-800/80">
-                {rows.map(({ apt, balance, arrears, isPaid }) => {
-                  const receipts = balance.payments;
-                  const isPartial = receipts.length > 0 && !isPaid;
-                  // The usual month has one receipt: it gets buttons. Several are listed one by one.
-                  const listReceipts = isPartial || receipts.length > 1;
-                  const payment = isPaid ? receipts[receipts.length - 1] : null;
-                  const waUrl = payment
-                    ? receiptWaUrl(apt, payment)
-                    : buildWhatsAppUrl(
-                        apt.phone,
-                        buildReminderMessage({
-                          lang: whatsappLang,
-                          buildingName: activeBuilding.name,
-                          unitLabel: apt.unitLabel,
-                          residentName: apt.residentName,
-                          unpaidMonths: arrears.unpaidMonths,
-                          partialMonths: arrears.partialMonths,
-                          totalOwed: arrears.totalOwed,
-                          rib: activeBuilding.rib,
-                          portalUrl,
-                          billingCycle: apt.billingCycle,
-                          monthlyFee: apt.monthlyFee,
-                        })
-                      );
-                  const cycle = normalizeBillingCycle(apt.billingCycle);
-                  const cycleMonths = getBillingCycleMonths(cycle);
+                <th className="py-3 ps-3 text-end">{t.report.amountOwedCol}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {rows.map(({ apt, payments, arrears }) => (
+                <tr key={apt.id}>
+                  <td className="sticky start-0 max-w-32 bg-canvas py-2.5 pe-3 sm:max-w-44">{unitName(apt)}</td>
 
-                  return (
-                    <tr
-                      key={apt.id}
-                      className="group transition-colors hover:bg-zinc-50/80 dark:hover:bg-zinc-900/50"
-                    >
-                      <td className="py-3 ps-4 pe-3 whitespace-nowrap">
-                        <span className="inline-flex items-center rounded-md border border-zinc-200/80 bg-zinc-50 px-2 py-0.5 text-xs font-semibold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
-                          {apt.unitLabel}
-                        </span>
-                      </td>
-
-                      <td className="px-3 py-3">
-                        <div className="font-medium text-zinc-900 dark:text-zinc-100">
-                          {apt.residentName || "—"}
-                        </div>
-                        <div
-                          dir="ltr"
-                          className="font-mono text-[11px] text-zinc-400 dark:text-zinc-500"
-                        >
-                          {apt.phone || t.payments.noPhone}
-                        </div>
-                      </td>
-
-                      <td className="px-3 py-3 text-end tabular-nums whitespace-nowrap font-medium text-zinc-700 dark:text-zinc-300">
-                        <div>{formatMAD(balance.due, locale)}</div>
-                        {cycle !== "monthly" && (
-                          <div className="mt-0.5 inline-flex items-center gap-1 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                            <span>{t.payments.cycleShort[cycle]}</span>
-                            <span>•</span>
-                            <span>{formatMAD(apt.monthlyFee * cycleMonths, locale)}</span>
-                          </div>
+                  {yearMonthKeys.map((mk) => {
+                    const cell = getMonthBalance(apt, payments, mk);
+                    const cellPayment = isMonthSettled(cell) ? cell.payments.at(-1) : undefined;
+                    const isPartial = !cellPayment && cell.payments.length > 0;
+                    const cellTitle = isPartial
+                      ? `${formatMonthLabel(mk, locale)} — ${t.payments.leftToPay.replace("{amount}", formatMAD(cell.remaining, locale))}`
+                      : formatMonthLabel(mk, locale);
+                    const isBeforeStart = mk < activeBuilding.startMonth;
+                    return (
+                      <td key={mk} className="px-0.5 py-2 text-center">
+                        {cellPayment ? (
+                          <button
+                            type="button"
+                            onClick={() => router.push(`/receipt/${cellPayment.id}`)}
+                            title={`${formatMonthLabel(mk, locale)} — ${cellPayment.receiptNumber}`}
+                            aria-label={`${apt.unitLabel} — ${cellTitle} — ${t.payments.statusPaid}`}
+                            className="mx-auto grid size-9 cursor-pointer place-items-center rounded-lg bg-good-soft text-good hover:opacity-75"
+                          >
+                            <Check className="size-4" strokeWidth={2.4} />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setPaying({ apt, monthKey: mk })}
+                            title={cellTitle}
+                            aria-label={`${apt.unitLabel} — ${cellTitle}`}
+                            className={`mx-auto grid size-9 cursor-pointer place-items-center rounded-lg ${
+                              isPartial
+                                ? "bg-warn-soft font-medium text-warn hover:opacity-75"
+                                : isBeforeStart
+                                  ? "text-line-strong hover:bg-subtle"
+                                  : "bg-subtle text-muted hover:text-ink"
+                            }`}
+                          >
+                            {isPartial ? "½" : isBeforeStart ? "·" : "—"}
+                          </button>
                         )}
                       </td>
+                    );
+                  })}
 
-                      <td className="px-3 py-3 whitespace-nowrap">
-                        <div className="flex flex-col gap-0.5">
-                          {isPaid ? (
-                            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
-                              <span>{t.payments.statusPaid}</span>
-                              {payment && !listReceipts && (
-                                <span className="font-mono text-[11px] text-zinc-400 dark:text-zinc-500">
-                                  • {payment.receiptNumber}
-                                </span>
-                              )}
-                            </div>
-                          ) : isPartial ? (
-                            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
-                              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                              <span>
-                                {t.payments.statusPartial} •{" "}
-                                {t.payments.leftToPay.replace("{amount}", formatMAD(balance.remaining, locale))}
-                              </span>
-                            </div>
-                          ) : arrears.unpaidMonths.length === 0 ? (
-                            <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                              {t.payments.upToDate}
-                            </span>
-                          ) : (
-                            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400">
-                              <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-                              <span>{t.payments.statusLate}</span>
-                            </div>
-                          )}
+                  <td className="py-2.5 ps-3 text-end font-medium whitespace-nowrap tabular-nums">
+                    {arrears.totalOwed > 0 ? (
+                      <span className="text-bad">{formatMAD(arrears.totalOwed, locale)}</span>
+                    ) : (
+                      <span className="text-muted">0</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div key="monthly" className="ss-animate-tab">
+          {/* On a phone each row becomes two lines, so nothing runs off the side */}
+          <table className="block w-full border-collapse text-sm md:table">
+            <thead className="table-head hidden md:table-header-group">
+              <tr>
+                <th className="py-3 pe-3 text-start">{t.report.residentCol}</th>
+                <th className="px-3 py-3 text-end">{t.payments.colFee}</th>
+                <th className="px-3 py-3 text-start md:ps-10">{t.payments.colStatus}</th>
+                <th className="py-3 ps-3 text-end">{t.payments.colActions}</th>
+              </tr>
+            </thead>
+            <tbody className="block divide-y divide-line border-t border-line md:table-row-group md:border-t-0">
+              {rows.map(({ apt, balance, arrears, isPaid }) => {
+                const receipts = balance.payments;
+                const isPartial = receipts.length > 0 && !isPaid;
+                // The usual month has one receipt: it gets buttons. Several are listed one by one.
+                const listReceipts = isPartial || receipts.length > 1;
+                const payment = isPaid ? receipts[receipts.length - 1] : null;
+                const waUrl = payment
+                  ? receiptWaUrl(apt, payment)
+                  : buildWhatsAppUrl(
+                      apt.phone,
+                      buildReminderMessage({
+                        lang: whatsappLang,
+                        buildingName: activeBuilding.name,
+                        unitLabel: apt.unitLabel,
+                        residentName: apt.residentName,
+                        unpaidMonths: arrears.unpaidMonths,
+                        partialMonths: arrears.partialMonths,
+                        totalOwed: arrears.totalOwed,
+                        rib: activeBuilding.rib,
+                        portalUrl,
+                        billingCycle: apt.billingCycle,
+                        monthlyFee: apt.monthlyFee,
+                      })
+                    );
+                const cycle = normalizeBillingCycle(apt.billingCycle);
+                const cycleMonths = getBillingCycleMonths(cycle);
+                const upToDate = !isPaid && !isPartial && arrears.unpaidMonths.length === 0;
 
-                          {arrears.unpaidMonths.length > 0 && (
-                            <span className="tabular-nums text-[11px] text-zinc-500 dark:text-zinc-400">
-                              {arrears.unpaidMonths.length}{" "}
-                              {arrears.unpaidMonths.length === 1
-                                ? t.payments.monthLateSingular
-                                : t.payments.monthsLate}{" "}
-                              ({formatMAD(arrears.totalOwed, locale)})
-                            </span>
-                          )}
+                return (
+                  <tr
+                    key={apt.id}
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3.5 md:table-row md:py-0"
+                  >
+                    <td className="min-w-0 md:max-w-56 md:py-3 md:pe-3">
+                      {unitName(apt)}
+                      <div dir="ltr" className="hidden text-xs text-muted tabular-nums md:block rtl:text-end">
+                        {apt.phone || t.payments.noPhone}
+                      </div>
+                    </td>
 
-                          {listReceipts &&
-                            receipts.map((r) => (
-                              <div key={r.id} className="flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                                <Link
-                                  href={`/receipt/${r.id}`}
-                                  title={t.payments.viewReceipt}
-                                  className="underline-offset-2 hover:text-zinc-950 hover:underline dark:hover:text-zinc-100"
-                                >
-                                  <span className="font-mono">{r.receiptNumber}</span>
-                                  <span className="tabular-nums"> • {formatMAD(r.amount, locale)}</span>
-                                </Link>
-                                <a
-                                  href={receiptWaUrl(apt, r)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title={t.payments.sendReceiptWa}
-                                  aria-label={`${t.payments.sendReceiptWa} ${r.receiptNumber}`}
-                                  className="rounded-md p-1 text-emerald-600 hover:bg-zinc-100 dark:text-emerald-400 dark:hover:bg-zinc-800"
-                                >
-                                  <MessageCircle className="h-3 w-3" />
-                                </a>
-                                <button
-                                  type="button"
-                                  onClick={() => undoPayment(r)}
-                                  title={t.payments.cancelPayment}
-                                  aria-label={`${t.payments.cancelPayment} ${r.receiptNumber}`}
-                                  className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-red-600 dark:hover:bg-zinc-800 dark:hover:text-red-400"
-                                >
-                                  <RotateCcw className="h-3 w-3" />
-                                </button>
-                              </div>
-                            ))}
+                    <td className="text-end whitespace-nowrap text-ink tabular-nums md:px-3 md:py-3">
+                      {formatMAD(balance.due, locale)}
+                      {cycle !== "monthly" && (
+                        <div className="text-xs text-muted">
+                          {t.payments.cycleShort[cycle]} · {formatMAD(apt.monthlyFee * cycleMonths, locale)}
                         </div>
-                      </td>
+                      )}
+                    </td>
 
-                      <td className="py-3 ps-3 pe-4 text-end whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          {payment ? (
-                            <>
-                              <Link
-                                href={`/receipt/${payment.id}`}
-                                title={t.payments.viewReceipt}
-                                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                              >
-                                <FileText className="h-3.5 w-3.5 text-zinc-400" />
-                                <span>{t.payments.viewReceipt}</span>
-                              </Link>
-                              <a
-                                href={waUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title={t.payments.sendReceiptWa}
-                                aria-label={t.payments.sendReceiptWa}
-                                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/50 dark:hover:text-emerald-400"
-                              >
-                                <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                                <span className="hidden xl:inline">
-                                  {t.payments.sendReceiptWa}
-                                </span>
-                              </a>
-                              {!listReceipts && <button
+                    <td className={`min-w-0 md:px-3 md:py-3 md:ps-10 ${listReceipts ? "max-md:col-span-2" : ""}`}>
+                      <div
+                        className={`flex flex-wrap items-center gap-x-2 font-medium ${
+                          isPaid || upToDate ? "text-good" : isPartial ? "text-warn" : "text-bad"
+                        }`}
+                      >
+                        <span className="size-1.5 shrink-0 rounded-full bg-current" />
+                        {isPaid
+                          ? t.payments.statusPaid
+                          : isPartial
+                            ? `${t.payments.statusPartial} · ${t.payments.leftToPay.replace("{amount}", formatMAD(balance.remaining, locale))}`
+                            : upToDate
+                              ? t.payments.upToDate
+                              : t.payments.statusLate}
+                        {payment && !listReceipts && (
+                          <span className="font-normal text-muted tabular-nums">{payment.receiptNumber}</span>
+                        )}
+                      </div>
+
+                      {arrears.unpaidMonths.length > 0 && (
+                        <div className="mt-0.5 text-muted tabular-nums">
+                          {arrears.unpaidMonths.length}{" "}
+                          {arrears.unpaidMonths.length === 1 ? t.payments.monthLateSingular : t.payments.monthsLate} ·{" "}
+                          <span className="whitespace-nowrap">{formatMAD(arrears.totalOwed, locale)}</span>
+                        </div>
+                      )}
+
+                      {listReceipts &&
+                        receipts.map((r) => (
+                          <div key={r.id} className="mt-1 flex items-center text-muted">
+                            <Link
+                              href={`/receipt/${r.id}`}
+                              title={t.payments.viewReceipt}
+                              className="me-1 whitespace-nowrap tabular-nums underline-offset-4 hover:text-ink hover:underline"
+                            >
+                              {r.receiptNumber} · {formatMAD(r.amount, locale)}
+                            </Link>
+                            <a
+                              href={receiptWaUrl(apt, r)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={t.payments.sendReceiptWa}
+                              aria-label={`${t.payments.sendReceiptWa} ${r.receiptNumber}`}
+                              className="btn btn-sm btn-icon btn-ghost"
+                            >
+                              <MessageCircle />
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => undoPayment(r)}
+                              title={t.payments.cancelPayment}
+                              aria-label={`${t.payments.cancelPayment} ${r.receiptNumber}`}
+                              className="btn btn-sm btn-icon btn-danger"
+                            >
+                              <RotateCcw />
+                            </button>
+                          </div>
+                        ))}
+                    </td>
+
+                    <td className={`text-end whitespace-nowrap md:py-3 md:ps-3 ${listReceipts ? "max-md:col-span-2" : ""}`}>
+                      <div className="inline-flex items-center justify-end gap-1">
+                        {payment ? (
+                          <>
+                            <Link
+                              href={`/receipt/${payment.id}`}
+                              title={t.payments.viewReceipt}
+                              className="btn btn-sm btn-ghost"
+                            >
+                              <FileText />
+                              <span className="max-sm:sr-only">{t.payments.viewReceipt}</span>
+                            </Link>
+                            <a
+                              href={waUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={t.payments.sendReceiptWa}
+                              aria-label={t.payments.sendReceiptWa}
+                              className="btn btn-sm btn-icon btn-ghost"
+                            >
+                              <MessageCircle />
+                            </a>
+                            {!listReceipts && (
+                              <button
                                 type="button"
                                 onClick={() => undoPayment(payment)}
                                 title={t.payments.cancelPayment}
                                 aria-label={t.payments.cancelPayment}
-                                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-red-600 dark:hover:bg-zinc-800 dark:hover:text-red-400"
+                                className="btn btn-sm btn-icon btn-danger"
                               >
-                                <RotateCcw className="h-3.5 w-3.5" />
-                              </button>}
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => setPaying({ apt, monthKey: selectedMonthKey })}
-                                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white shadow-2xs hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200 transition-colors"
-                              >
-                                <span>{isPartial ? t.payments.payRest : t.payments.markPaid}</span>
+                                <RotateCcw />
                               </button>
-                              {arrears.unpaidMonths.length > 0 && <a
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            {arrears.unpaidMonths.length > 0 && (
+                              <a
                                 href={waUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 title={t.payments.remindWa}
                                 aria-label={t.payments.remindWa}
-                                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                                className="btn btn-sm btn-ghost max-xl:w-9 max-xl:px-0"
                               >
-                                <MessageCircle className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
-                                <span className="hidden xl:inline">
-                                  {t.payments.remindWa}
-                                </span>
-                              </a>}
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+                                <MessageCircle />
+                                <span className="hidden xl:inline">{t.payments.remindWa}</span>
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setPaying({ apt, monthKey: selectedMonthKey })}
+                              className="btn btn-sm btn-primary"
+                            >
+                              {isPartial ? t.payments.payRest : t.payments.markPaid}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm text-muted">
+        <label className="flex items-center gap-2">
+          {t.payments.waTemplateLang}
+          <select
+            value={whatsappLang}
+            onChange={(e) => setWhatsappLang(e.target.value as WhatsAppLang)}
+            className="field !h-9 !w-auto"
+          >
+            <option value="darija">{t.payments.waDarija}</option>
+            <option value="fr">{t.payments.waFrench}</option>
+            <option value="ar">{t.payments.waArabic}</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          onClick={() => exportPaymentsCsv(activeBuilding, buildingApartments, buildingPayments, locale)}
+          className="btn btn-sm btn-ghost"
+        >
+          <Download />
+          {t.payments.exportCsv}
+        </button>
       </div>
 
       {paying && <PaymentModal apt={paying.apt} monthKey={paying.monthKey} onClose={closeModal} />}

@@ -2,116 +2,68 @@
 
 import React, { Suspense } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Moon, Sun } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { SignIn, SignUp } from "@clerk/nextjs";
 import { useApp } from "@/context/AppContext";
-import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { PageHeader } from "@/components/Brand";
 import { useAuthEnabled } from "@/components/AuthAvailability";
-import { APP_NAME, APP_NAME_AR } from "@/lib/config";
 
 interface AuthPageShellProps {
   mode: "sign-in" | "sign-up";
 }
 
-/**
- * Shared localized light/dark shell around Clerk SignIn / SignUp (including Google OAuth).
- */
+/** The site's colours (globals.css) for Clerk's sign-in box, which needs plain values. */
+const COLORS = {
+  light: { back: "#ffffff", ink: "#131316", onInk: "#ffffff", muted: "#696972", line: "#e8e8eb", subtle: "#f4f4f5", neutral: "#131316" },
+  dark: { back: "#141416", ink: "#f3f3f4", onInk: "#131316", muted: "#9b9ba5", line: "#28282c", subtle: "#1e1e21", neutral: "#f3f3f4" },
+};
+
+/** The page around Clerk's sign-in and sign-up (Google included). */
 export function AuthPageShell({ mode }: AuthPageShellProps) {
   const authEnabled = useAuthEnabled();
-  const { locale, theme, toggleTheme, t } = useApp();
+  const { locale, theme } = useApp();
   const isAr = locale === "ar";
+  const c = COLORS[theme === "dark" ? "dark" : "light"];
 
-  const clerkAppearance =
-    theme === "dark"
-      ? {
-          variables: {
-            colorBackground: "#111113",
-            colorText: "#f4f4f5",
-            colorForeground: "#f4f4f5",
-            colorMutedForeground: "#a1a1aa",
-            colorTextSecondary: "#a1a1aa",
-            colorInputBackground: "#09090b",
-            colorInputText: "#f4f4f5",
-            colorInputForeground: "#f4f4f5",
-            colorPrimary: "#f4f4f5",
-            colorTextOnPrimaryBackground: "#09090b",
-            colorPrimaryForeground: "#09090b",
-            colorNeutral: "#e4e4e7",
-          },
-          elements: {
-            card: "border border-zinc-800 bg-[#111113]",
-            socialButtonsBlockButton:
-              "!bg-zinc-900 !border !border-zinc-700 !text-zinc-100 hover:!bg-zinc-800",
-            socialButtonsBlockButtonText: "!text-zinc-100 font-medium",
-            dividerText: "!text-zinc-400",
-            dividerLine: "!bg-zinc-800",
-            formFieldLabel: "!text-zinc-300",
-            formButtonPrimary: "!bg-zinc-100 !text-zinc-950 hover:!bg-zinc-200",
-            footerActionText: "!text-zinc-400",
-            footerActionLink: "!text-zinc-100 hover:!text-zinc-300",
-          },
-        }
-      : {
-          variables: {
-            colorBackground: "#ffffff",
-            colorText: "#09090b",
-            colorPrimary: "#18181b",
-          },
-        };
+  const clerkAppearance = {
+    variables: {
+      colorBackground: c.back,
+      colorText: c.ink,
+      colorForeground: c.ink,
+      colorMutedForeground: c.muted,
+      colorTextSecondary: c.muted,
+      colorInputBackground: c.back,
+      colorInputText: c.ink,
+      colorInputForeground: c.ink,
+      colorPrimary: c.ink,
+      colorTextOnPrimaryBackground: c.onInk,
+      colorPrimaryForeground: c.onInk,
+      colorNeutral: c.neutral,
+      borderRadius: "10px",
+      fontFamily: "inherit",
+    },
+    elements: {
+      cardBox: { boxShadow: "none", border: `1px solid ${c.line}`, borderRadius: "16px" },
+      card: { boxShadow: "none", backgroundColor: c.back },
+      socialButtonsBlockButton: { backgroundColor: c.back, border: `1px solid ${c.line}`, color: c.ink, boxShadow: "none", "&:hover": { backgroundColor: c.subtle } },
+      socialButtonsBlockButtonText: { color: c.ink },
+      dividerText: { color: c.muted },
+      dividerLine: { backgroundColor: c.line },
+      formFieldLabel: { color: c.ink },
+      formButtonPrimary: { backgroundColor: c.ink, color: c.onInk, boxShadow: "none", "&:hover": { backgroundColor: c.ink, opacity: 0.85 } },
+      footerActionText: { color: c.muted },
+      footerActionLink: { color: c.ink },
+    },
+  };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-[#F6F6F4] p-4 text-zinc-950 dark:bg-[#09090B] dark:text-zinc-100">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between py-3">
-        <Link
-          href="/landing"
-          className="inline-flex items-center gap-2 text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
-        >
-          <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
-          <span>{isAr ? "صفحة التقديم" : locale === "en" ? "Overview" : "Présentation"}</span>
-        </Link>
+    <div className="flex min-h-screen flex-col bg-canvas text-ink">
+      <PageHeader brandHref="/landing" />
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? t.header.lightMode : t.header.darkMode}
-            className="rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-          >
-            {theme === "dark" ? (
-              <Sun className="h-3.5 w-3.5" />
-            ) : (
-              <Moon className="h-3.5 w-3.5" />
-            )}
-          </button>
-
-          <LanguageSwitcher />
-        </div>
-      </header>
-
-      <main className="mx-auto flex w-full max-w-md flex-col items-center py-6">
-        <div className="mb-5 flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-900 text-xs font-bold text-white dark:bg-zinc-100 dark:text-zinc-950">
-            S
-          </div>
-          <div>
-            <h1 className="text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-100">
-              {isAr ? APP_NAME_AR : APP_NAME}
-            </h1>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              {isAr
-                ? "تسجيل الدخول السريع عبر Google أو البريد الإلكتروني"
-                : locale === "en" ? "Sign in with Google or email" : "Connexion rapide avec Google ou par e-mail"}
-            </p>
-          </div>
-        </div>
-
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center px-4 pt-6 pb-16 sm:pt-12">
         {authEnabled ? (
-          <div className="ss-animate-fade-up flex w-full justify-center">
-            <Suspense
-              fallback={
-                <div className="h-96 w-full max-w-sm animate-pulse rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#111113]" />
-              }
-            >
+          <div className="flex w-full justify-center">
+            <Suspense fallback={<div className="card h-96 w-full max-w-sm" />}>
               {mode === "sign-up" ? (
                 <SignUp
                   routing="path"
@@ -132,31 +84,20 @@ export function AuthPageShell({ mode }: AuthPageShellProps) {
             </Suspense>
           </div>
         ) : (
-          <div className="w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-6 text-center shadow-2xs dark:border-zinc-800 dark:bg-[#111113]">
-            <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-              {isAr
-                ? "تسجيل الدخول عبر Google جاهز عند الربط مع مفاتيح Clerk."
-                : locale === "en" ? "Google sign-in is available on the online version." : "La connexion Google via Clerk est activée sur l'environnement cloud Vercel."}
-            </p>
-          </div>
+          <p className="notice w-full text-center">
+            {isAr
+              ? "تسجيل الدخول عبر Google متاح على النسخة المتصلة."
+              : locale === "en" ? "Google sign-in is available on the online version." : "La connexion Google est disponible sur la version en ligne."}
+          </p>
         )}
 
-        <Link
-          href="/"
-          className="mt-5 inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-200 dark:hover:bg-zinc-900"
-        >
-          <span>
-            {isAr
-              ? "المتابعة إلى لوحة التحكم"
-              : locale === "en" ? "Continue to the dashboard" : "Continuer vers le tableau de bord"}
-          </span>
-          <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+        <Link href="/" className="btn btn-ghost mt-4">
+          {isAr
+            ? "المتابعة إلى لوحة التحكم"
+            : locale === "en" ? "Continue to the dashboard" : "Continuer vers le tableau de bord"}
+          <ArrowRight className="rtl:rotate-180" />
         </Link>
       </main>
-
-      <footer className="py-3 text-center text-[11px] text-zinc-400 dark:text-zinc-500">
-        {isAr ? APP_NAME_AR : APP_NAME} • {isAr ? "المغرب" : locale === "en" ? "Morocco" : "Maroc"}
-      </footer>
     </div>
   );
 }

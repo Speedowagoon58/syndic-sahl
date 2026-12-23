@@ -10,7 +10,7 @@ import { useAuthEnabled } from "@/components/AuthAvailability";
 
 function GoogleGlyph() {
   return (
-    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
       <path
         fill="#4285F4"
         d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
@@ -43,13 +43,7 @@ function ClerkAuthControlsInner({
 
   if (!isLoaded) {
     return (
-      <div
-        className={
-          variant === "sidebar"
-            ? "h-9 w-full rounded-lg border border-zinc-200/70 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900"
-            : "h-7 w-24 rounded-lg border border-zinc-200/70 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900"
-        }
-      />
+      <div className={`h-9 rounded-[10px] bg-subtle ${variant === "sidebar" ? "w-full" : "w-9"}`} />
     );
   }
 
@@ -62,23 +56,20 @@ function ClerkAuthControlsInner({
 
     if (variant === "header") {
       return (
-        <div className="inline-flex items-center gap-2 rounded-lg border border-zinc-200/90 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900">
+        <div className="grid size-9 place-items-center" title={label}>
           <UserButton />
-          <span className="hidden md:inline max-w-28 truncate font-medium text-zinc-700 dark:text-zinc-200">
-            {label}
-          </span>
         </div>
       );
     }
 
     return (
-      <div className="flex items-center gap-2.5 rounded-lg border border-zinc-200/80 bg-white px-2.5 py-2 dark:border-zinc-800 dark:bg-zinc-900/90">
+      <div className="flex items-center gap-2.5 px-2 py-1">
         <UserButton />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+          <p className="truncate text-sm font-medium text-ink">
             {label}
           </p>
-          <p className="truncate text-[10px] text-zinc-400 dark:text-zinc-500">
+          <p className="truncate text-xs text-muted">
             {user.primaryEmailAddress?.emailAddress ?? "Google / Clerk"}
           </p>
         </div>
@@ -90,7 +81,7 @@ function ClerkAuthControlsInner({
     return (
       <Link
         href="/sign-in"
-        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+        className="btn btn-sm btn-secondary"
       >
         <GoogleGlyph />
         <span>{isAr ? "دخول Google" : locale === "en" ? "Sign in" : "Connexion"}</span>
@@ -101,7 +92,7 @@ function ClerkAuthControlsInner({
   return (
     <Link
       href="/sign-in"
-      className="flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-800 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+      className="btn btn-secondary w-full"
     >
       <GoogleGlyph />
       <span>{isAr ? "الدخول بحساب Google" : locale === "en" ? "Sign in with Google" : "Connexion / Google"}</span>
@@ -127,11 +118,11 @@ export function AuthControls({
         href="/sign-in"
         className={
           variant === "sidebar"
-            ? "flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
-            : "inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            ? "btn btn-secondary w-full"
+            : "btn btn-sm btn-secondary"
         }
       >
-        <LogIn className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
+        <LogIn />
         <span>{isAr ? "دخول" : locale === "en" ? "Sign in" : "Connexion"}</span>
       </Link>
     );

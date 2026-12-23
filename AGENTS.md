@@ -14,7 +14,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Framework:** Next.js 16 (App Router, Turbopack, `src/proxy.ts`), React 19, TypeScript 5, Tailwind CSS v4.
 - **Auth:** Clerk (`@clerk/nextjs` v7) with bare `clerkMiddleware()` in `src/proxy.ts` and server-side checks via `src/lib/auth-server.ts`.
 - **Database:** Neon Serverless Postgres (`@neondatabase/serverless`) initialized in 4 parallel dependency waves in `src/lib/neon.ts` (schema mirrored in `supabase/schema.sql`).
-- **Design System:** High-contrast monochrome zinc (`#F6F6F4` / `#09090B`, white / `#111113` cards, `zinc-900` / `zinc-100` primary ink) + `emerald-600` live accents, bilingual FR / AR (full RTL), dark mode, zero external animation libraries.
+- **Design System:** Minimal monochrome. Colours, controls and type live once in `src/app/globals.css` (tokens `canvas`, `surface`, `subtle`, `line`, `ink`, `body`, `muted`; classes `btn`, `field`, `seg`, `choice`, `tag`, `card`, `dialog`) with shared pieces in `Brand.tsx` and `Stat.tsx`: use those, never raw palette classes. Green, amber and red (`good`, `warn`, `bad`) only mean paid, partly paid / waiting, and late / error. Lines and space instead of boxes, no text under 12px, no uppercase labels. FR / AR / EN with full RTL, dark mode (`.paper` sheets stay light), zero external animation libraries.
 
 ## Non-Negotiable Security & Business Rules
 1. **Founder-Controlled Private Access:** Uninvited visitors cannot create buildings (`403 access_required`) or inherit legacy unowned buildings (`claimUnownedLegacyBuildingsIfNeeded` is restricted strictly to `isFounderIdentity`).

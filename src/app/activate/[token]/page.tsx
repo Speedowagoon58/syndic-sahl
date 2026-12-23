@@ -2,13 +2,13 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { CenteredPage } from "@/components/Brand";
 import { useParams, useRouter } from "next/navigation";
-import { CheckCircle2, KeyRound, Lock, Moon, ShieldAlert, Sun } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { UserButton, useUser } from "@clerk/nextjs";
 import { useApp } from "@/context/AppContext";
-import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useAuthEnabled } from "@/components/AuthAvailability";
-import { APP_NAME, APP_NAME_AR, LIFETIME_TRIAL_DAYS } from "@/lib/config";
+import { LIFETIME_TRIAL_DAYS } from "@/lib/config";
 
 interface ActivateMetadata {
   maskedEmail: string;
@@ -72,7 +72,7 @@ function ClerkAccessActivator({
 
   if (!isLoaded) {
     return (
-      <p className="mt-5 text-center text-xs text-zinc-400">{t.common.loading}</p>
+      <p className="mt-6 text-sm text-muted">{t.common.loading}</p>
     );
   }
 
@@ -82,13 +82,13 @@ function ClerkAccessActivator({
       <div className="mt-5 space-y-2.5">
         <Link
           href={`/sign-in?redirect_url=${redirectParam}`}
-          className="flex w-full items-center justify-center rounded-lg bg-zinc-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+          className="btn btn-primary w-full"
         >
           {t.common.signInBtn}
         </Link>
         <Link
           href={`/sign-up?redirect_url=${redirectParam}`}
-          className="flex w-full items-center justify-center rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          className="btn btn-secondary w-full"
         >
           {t.common.signUpBtn}
         </Link>
@@ -98,19 +98,19 @@ function ClerkAccessActivator({
 
   if (state === "mismatch" && mismatchInfo) {
     return (
-      <div className="mt-5 space-y-3 rounded-lg border border-amber-200 bg-amber-50/70 p-4 text-xs dark:border-amber-900/60 dark:bg-amber-950/40">
-        <p className="font-semibold text-amber-900 dark:text-amber-300">
+      <div className="mt-5 space-y-3 rounded-lg border border-warn/25 bg-warn-soft p-4 text-sm">
+        <p className="font-semibold text-warn">
           {isAr
             ? "البريد الإلكتروني غير مطابق للدعوة"
             : locale === "en" ? "Your email address does not match the invitation" : "Adresse e-mail différente de l'invitation"}
         </p>
-        <p className="text-amber-800 dark:text-amber-200/90">
+        <p className="text-warn">
           {isAr
             ? `هذه الدعوة مخصصة لـ ${mismatchInfo.expectedEmail} بينما أنت متصل بـ ${mismatchInfo.currentEmail}. غيّر الحساب للمتابعة.`
             : locale === "en" ? `This trial access is for ${mismatchInfo.expectedEmail}, but you’re signed in as ${mismatchInfo.currentEmail}. Switch accounts below.` : `Cet accès essai est réservé à ${mismatchInfo.expectedEmail}, mais vous êtes connecté avec ${mismatchInfo.currentEmail}. Changez de compte ci-dessous.`}
         </p>
         <div className="flex items-center justify-between pt-1">
-          <span className="truncate font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
+          <span className="truncate tabular-nums text-xs text-body">
             {user?.primaryEmailAddress?.emailAddress}
           </span>
           <UserButton />
@@ -121,7 +121,7 @@ function ClerkAccessActivator({
 
   if (state === "activated") {
     return (
-      <div className="mt-5 flex items-center justify-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+      <div className="mt-5 flex items-center justify-center gap-2 text-sm font-medium text-good">
         <CheckCircle2 className="h-4 w-4" />
         <span>
           {isAr
@@ -134,7 +134,7 @@ function ClerkAccessActivator({
 
   if (state === "error") {
     return (
-      <p className="mt-5 text-center text-xs text-red-600 dark:text-red-400">
+      <p className="mt-5 text-center text-sm text-bad">
         {isAr
           ? "تعذر تفعيل هذا الرابط."
           : locale === "en" ? "Could not activate access." : "Impossible d'activer cet accès."}
@@ -143,7 +143,7 @@ function ClerkAccessActivator({
   }
 
   return (
-    <p className="mt-5 text-center text-xs text-zinc-500 dark:text-zinc-400">
+    <p className="mt-6 text-sm text-muted">
       {isAr ? "جاري تفعيل الولوج..." : locale === "en" ? "Activating your trial access…" : "Activation de votre accès essai..."}
     </p>
   );
@@ -153,7 +153,7 @@ export default function ActivateTrialPage() {
   const params = useParams<{ token: string }>();
   const token = typeof params?.token === "string" ? params.token : "";
   const authEnabled = useAuthEnabled();
-  const { locale, theme, toggleTheme, t } = useApp();
+  const { locale, t } = useApp();
   const isAr = locale === "ar";
 
   const [loading, setLoading] = useState(true);
@@ -199,44 +199,13 @@ export default function ActivateTrialPage() {
   }, [token]);
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-[#F6F6F4] p-4 text-zinc-950 dark:bg-[#09090B] dark:text-zinc-100">
-      <header className="mx-auto flex w-full max-w-4xl items-center justify-between py-2">
-        <Link
-          href="/landing"
-          className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100"
-        >
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-xs font-bold text-white dark:bg-zinc-100 dark:text-zinc-950">
-            S
-          </span>
-          <span>{isAr ? APP_NAME_AR : APP_NAME}</span>
-        </Link>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? t.header.lightMode : t.header.darkMode}
-            className="rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-          >
-            {theme === "dark" ? (
-              <Sun className="h-3.5 w-3.5" />
-            ) : (
-              <Moon className="h-3.5 w-3.5" />
-            )}
-          </button>
-          <LanguageSwitcher />
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-md py-8">
-        <div className="rounded-xl border border-zinc-200/90 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-[#111113]">
+    <CenteredPage brandHref="/landing">
+        <div className="ss-animate-fade-up">
           {loading ? (
-            <p className="text-center text-xs text-zinc-400">{t.common.loading}</p>
+            <p className="text-muted">{t.common.loading}</p>
           ) : errorKind !== "none" || !meta ? (
-            <div className="text-center">
-              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-red-50 text-red-600 dark:bg-red-950/60 dark:text-red-400">
-                <ShieldAlert className="h-4 w-4" />
-              </div>
-              <h1 className="mt-4 text-sm font-semibold text-zinc-950 dark:text-zinc-100">
+            <div>
+              <h1 className="page-title">
                 {errorKind === "revoked"
                   ? isAr
                     ? "تم إلغاء هذا الولوج"
@@ -251,30 +220,23 @@ export default function ActivateTrialPage() {
               </h1>
               <Link
                 href="/"
-                className="mt-5 inline-flex rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+                className="btn btn-primary mt-6"
               >
                 {t.portal.backHome}
               </Link>
             </div>
           ) : (
             <div>
-              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
-                {authEnabled ? (
-                  <KeyRound className="h-4 w-4" />
-                ) : (
-                  <Lock className="h-4 w-4" />
-                )}
-              </div>
-              <h1 className="mt-4 text-center text-base font-semibold text-zinc-950 dark:text-zinc-100">
+              <h1 className="page-title">
                 {meta.buildingName || (isAr ? "تفعيل التجربة المجانية" : locale === "en" ? "Activate your free trial" : "Activation essai gratuit")}
               </h1>
               {meta.city && (
-                <p className="mt-0.5 text-center text-xs text-zinc-400">{meta.city}</p>
+                <p className="mt-1 text-muted">{meta.city}</p>
               )}
 
-              <div className="mt-4 space-y-2 rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-3.5 text-xs dark:border-zinc-800 dark:bg-zinc-950">
+              <div className="mt-6 space-y-2.5 border-y border-line py-4 text-sm">
                 <div className="flex justify-between gap-2">
-                  <span className="text-zinc-500">
+                  <span className="text-muted">
                     {meta.trialDays >= LIFETIME_TRIAL_DAYS
                       ? isAr
                         ? "نوع الولوج"
@@ -283,7 +245,7 @@ export default function ActivateTrialPage() {
                       ? "المدة التجريبية"
                       : locale === "en" ? "Free trial" : "Essai offert"}
                   </span>
-                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                  <span className="font-medium text-good">
                     {meta.trialDays >= LIFETIME_TRIAL_DAYS
                       ? isAr
                         ? "مجاني مدى الحياة (VIP)"
@@ -292,8 +254,8 @@ export default function ActivateTrialPage() {
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-zinc-500">{isAr ? "البريد المدعو" : locale === "en" ? "Invited email" : "E-mail invité"}</span>
-                  <span className="font-mono text-zinc-700 dark:text-zinc-300">
+                  <span className="text-muted">{isAr ? "البريد المدعو" : locale === "en" ? "Invited email" : "E-mail invité"}</span>
+                  <span className="tabular-nums text-body">
                     {meta.maskedEmail}
                   </span>
                 </div>
@@ -304,7 +266,7 @@ export default function ActivateTrialPage() {
               ) : (
                 <Link
                   href="/"
-                  className="mt-5 flex w-full items-center justify-center rounded-lg bg-zinc-900 px-4 py-2.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+                  className="btn btn-primary mt-6 w-full"
                 >
                   {isAr ? "متابعة في الوضع المحلي" : locale === "en" ? "Continue in local mode" : "Continuer en mode local"}
                 </Link>
@@ -312,8 +274,6 @@ export default function ActivateTrialPage() {
             </div>
           )}
         </div>
-      </main>
-      <div />
-    </div>
+      </CenteredPage>
   );
 }
