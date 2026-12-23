@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, Eye, Plus, ShieldAlert, X } from "lucide-react";
+import { ArrowLeft, Check, Eye, Plus, X } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
 import { useApp } from "@/context/AppContext";
 import { useAuthEnabled } from "@/components/AuthAvailability";
@@ -216,23 +216,13 @@ function AdminDashboardContent() {
 
   if (forbiddenPlatform) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-4">
-        <div className="card w-full max-w-md p-6 text-center">
-          <ShieldAlert className="mx-auto h-6 w-6 text-bad" />
-          <h1 className="mt-3 text-sm font-semibold text-ink">
-            {t.admin.founderOnlyTitle}
-          </h1>
-          <p className="mt-1.5 text-sm text-muted">
-            {t.admin.founderOnlyDesc}
-          </p>
-          <Link
-            href="/"
-            className="mt-5 inline-flex rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink"
-          >
-            {t.admin.backToApp}
-          </Link>
-        </div>
-      </div>
+      <CenteredPage>
+        <h1 className="page-title">{t.admin.founderOnlyTitle}</h1>
+        <p className="page-hint mt-2">{t.admin.founderOnlyDesc}</p>
+        <Link href="/" className="btn btn-primary mt-6">
+          {t.admin.backToApp}
+        </Link>
+      </CenteredPage>
     );
   }
 

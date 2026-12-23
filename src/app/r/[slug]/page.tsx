@@ -9,7 +9,6 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
-  Lock,
   Pin,
   Plus,
   Receipt,
@@ -18,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { PageHeader } from "@/components/Brand";
+import { CenteredPage, PageHeader } from "@/components/Brand";
 import { Stat, Stats } from "@/components/Stat";
 import { AuthControls } from "@/components/AuthControls";
 import { LoadingScreen } from "@/components/LoadingScreen";
@@ -379,46 +378,37 @@ export default function PublicResidentPortalPage() {
 
   if (loadFailed) {
     return (
-      <main className="grid min-h-screen place-items-center bg-canvas p-6 text-center">
-        <div role="alert" className="card max-w-md p-8">
-          <p className="section-title">{t.portal.loadFailed}</p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="btn btn-primary mt-5"
-          >
-            {t.common.retryBtn}
-          </button>
-        </div>
-      </main>
+      <CenteredPage>
+        <h1 role="alert" className="page-title">{t.portal.loadFailed}</h1>
+        <button type="button" onClick={() => window.location.reload()} className="btn btn-primary mt-6">
+          {t.common.retryBtn}
+        </button>
+      </CenteredPage>
     );
   }
 
   if (cloudMode === "cloud" && cloudAuthGate) {
     const redirectParam = encodeURIComponent(`/r/${slug}`);
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-4">
-        <div className="card ss-animate-fade-up w-full max-w-md p-6 text-center">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-subtle text-ink">
-            <Lock className="h-4 w-4" />
-          </div>
-          <p className="mt-3 text-sm font-medium text-muted">
+      <CenteredPage>
+        <div className="ss-animate-fade-up">
+          <p className="text-sm font-medium text-muted">
             {cloudAuthGate.buildingName}
             {cloudAuthGate.city ? ` • ${cloudAuthGate.city}` : ""}
           </p>
-          <h1 className="mt-1 text-base font-semibold text-ink">
+          <h1 className="page-title mt-1">
             {cloudAuthGate.kind === "auth_required"
               ? t.portal.privateLockTitle
               : t.portal.accessDeniedTitle}
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
+          <p className="page-hint mt-2">
             {cloudAuthGate.kind === "auth_required"
               ? t.portal.privateLockDesc
               : t.portal.accessDeniedDesc}
           </p>
 
           {cloudAuthGate.kind === "auth_required" ? (
-            <div className="mt-5 space-y-2">
+            <div className="mt-6 space-y-2">
               <Link
                 href={`/sign-in?redirect_url=${redirectParam}`}
                 className="btn btn-primary w-full"
@@ -433,7 +423,7 @@ export default function PublicResidentPortalPage() {
               </Link>
             </div>
           ) : (
-            <div className="mt-5 flex flex-col items-center gap-3">
+            <div className="mt-6 flex flex-col items-start gap-3">
               {cloudAuthGate.userEmail && (
                 <p className="tabular-nums text-xs text-muted">
                   {cloudAuthGate.userEmail}
@@ -449,7 +439,7 @@ export default function PublicResidentPortalPage() {
             </div>
           )}
         </div>
-      </div>
+      </CenteredPage>
     );
   }
 
@@ -460,19 +450,16 @@ export default function PublicResidentPortalPage() {
     };
 
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-4">
-        <div className="card ss-animate-fade-up w-full max-w-sm p-6">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-subtle text-ink">
-            <Lock className="h-4 w-4" />
-          </div>
-          <h1 className="mt-4 text-center text-sm font-semibold text-ink">
+      <CenteredPage width="max-w-sm">
+        <div className="ss-animate-fade-up">
+          <h1 className="page-title">
             {cloudPinRequired.buildingName}
           </h1>
-          <p className="mt-1 text-center text-sm text-muted">
+          <p className="page-hint mt-2">
             {t.portal.pinDesc}
           </p>
 
-          <form onSubmit={handleCloudPinSubmit} className="mt-5 space-y-3">
+          <form onSubmit={handleCloudPinSubmit} className="mt-6 space-y-3">
             <input
               type="password"
               inputMode="numeric"
@@ -481,10 +468,11 @@ export default function PublicResidentPortalPage() {
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
               placeholder={t.portal.pinPlaceholder}
+              aria-label={t.portal.pinPlaceholder}
               className="field"
             />
             {pinError && (
-              <p className="text-center text-sm font-medium text-bad">
+              <p role="alert" className="text-sm font-medium text-bad">
                 {t.portal.pinError}
               </p>
             )}
@@ -496,28 +484,28 @@ export default function PublicResidentPortalPage() {
             </button>
           </form>
         </div>
-      </div>
+      </CenteredPage>
     );
   }
 
   if (cloudNotFound || !building || !summary) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-6 text-center">
-        <div className="card max-w-md p-8">
-          <h1 className="text-base font-semibold text-ink">
+      <CenteredPage>
+        <div>
+          <h1 className="page-title">
             {t.portal.notFoundTitle}
           </h1>
-          <p className="mt-1.5 text-sm text-muted">
+          <p className="page-hint mt-2">
             {t.portal.notFoundDesc}
           </p>
           <Link
             href="/"
-            className="btn btn-primary mt-5"
+            className="btn btn-primary mt-6"
           >
             {t.portal.backHome}
           </Link>
         </div>
-      </div>
+      </CenteredPage>
     );
   }
 
@@ -535,19 +523,16 @@ export default function PublicResidentPortalPage() {
     };
 
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-4">
-        <div className="card ss-animate-fade-up w-full max-w-sm p-6">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-subtle text-ink">
-            <Lock className="h-4 w-4" />
-          </div>
-          <h1 className="mt-4 text-center text-sm font-semibold text-ink">
+      <CenteredPage width="max-w-sm">
+        <div className="ss-animate-fade-up">
+          <h1 className="page-title">
             {building.name}
           </h1>
-          <p className="mt-1 text-center text-sm text-muted">
+          <p className="page-hint mt-2">
             {t.portal.pinDesc}
           </p>
 
-          <form onSubmit={handlePinSubmit} className="mt-5 space-y-3">
+          <form onSubmit={handlePinSubmit} className="mt-6 space-y-3">
             <input
               type="password"
               inputMode="numeric"
@@ -556,10 +541,11 @@ export default function PublicResidentPortalPage() {
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
               placeholder={t.portal.pinPlaceholder}
+              aria-label={t.portal.pinPlaceholder}
               className="field"
             />
             {pinError && (
-              <p className="text-center text-sm font-medium text-bad">
+              <p role="alert" className="text-sm font-medium text-bad">
                 {t.portal.pinError}
               </p>
             )}
@@ -571,7 +557,7 @@ export default function PublicResidentPortalPage() {
             </button>
           </form>
         </div>
-      </div>
+      </CenteredPage>
     );
   }
 
