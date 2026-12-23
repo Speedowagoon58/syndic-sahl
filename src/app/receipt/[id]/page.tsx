@@ -3,8 +3,8 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Lock, Printer } from "lucide-react";
-import { ThemeToggle } from "@/components/Brand";
+import { ArrowLeft, Printer } from "lucide-react";
+import { CenteredPage, ThemeToggle } from "@/components/Brand";
 import { useApp } from "@/context/AppContext";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { APP_NAME } from "@/lib/config";
@@ -100,17 +100,14 @@ export default function ReceiptPage() {
   if (cloudError !== "none") {
     const redirectParam = encodeURIComponent(`/receipt/${paymentId}`);
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-6 text-center">
-        <div className="card ss-animate-fade-up w-full max-w-md p-7">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-subtle text-ink">
-            <Lock className="h-4 w-4" />
-          </div>
-          <h1 className="mt-4 text-sm font-semibold text-ink">
+      <CenteredPage>
+        <div className="ss-animate-fade-up">
+          <h1 className="page-title">
             {cloudError === "auth_required"
               ? t.receipt.authRequiredTitle
               : t.receipt.forbiddenTitle}
           </h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-muted">
+          <p className="page-hint mt-2">
             {cloudError === "auth_required"
               ? t.receipt.authRequiredDesc
               : t.receipt.forbiddenDesc}
@@ -118,21 +115,20 @@ export default function ReceiptPage() {
           {cloudError === "auth_required" ? (
             <Link
               href={`/sign-in?redirect_url=${redirectParam}`}
-              className="btn btn-primary mt-5 w-full"
+              className="btn btn-primary mt-6"
             >
               {t.common.signInBtn}
             </Link>
           ) : (
             <Link
               href="/"
-              className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink"
+              className="btn btn-primary mt-6"
             >
-              <ArrowLeft />
               {t.portal.backHome}
             </Link>
           )}
         </div>
-      </div>
+      </CenteredPage>
     );
   }
 
@@ -164,29 +160,28 @@ export default function ReceiptPage() {
 
   if (!payment || !building || !apartment) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-6 text-center">
-        <div className="card max-w-md p-8">
-          <p className="section-title">
+      <CenteredPage>
+        <div>
+          <h1 className="page-title">
             {loadFailed ? t.portal.loadFailed : t.receipt.notFound}
-          </p>
+          </h1>
           {loadFailed && (
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="me-2 mt-4 rounded-lg border border-line px-3.5 py-2 text-sm font-medium text-ink"
+              className="btn btn-primary me-2 mt-6"
             >
               {t.common.retryBtn}
             </button>
           )}
           <Link
             href="/"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-2 text-sm font-medium text-on-ink"
+            className={`btn mt-6 ${loadFailed ? "btn-secondary" : "btn-primary"}`}
           >
-            <ArrowLeft />
             {t.receipt.backBtn}
           </Link>
         </div>
-      </div>
+      </CenteredPage>
     );
   }
 
